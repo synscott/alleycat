@@ -102,6 +102,26 @@ text "Each key is one step."
 say
 text ""
 say
+text "LICENSE"
+say
+text "The game and the docs are new work by syn."
+say
+text "They use the MIT License."
+say
+text "See the LICENSE file at the top of this folder."
+say
+text "The upstream folder keeps its own licenses."
+say
+text "Alley Cat is a game from 1984."
+say
+text "Its name and characters belong to their owners."
+say
+text "This remake is not official."
+say
+text "The license covers only the new work in this folder."
+say
+text ""
+say
 text "MEOW NOTES"
 say
 text "MEOW has no multiply."

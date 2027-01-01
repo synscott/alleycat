@@ -1,0 +1,25 @@
+NOTICE
+
+This repository contains three kinds of material.
+
+1. Original work by syn.
+   The game in game/, the docs in docs/, and the README are original
+   work. They are licensed under the MIT License in the LICENSE file
+   at the root of this repository.
+
+2. Upstream work by butterflyskies.
+   The folder upstream/blood-meow/ is a copy of the blood-meow
+   project from https://github.com/butterflyskies/blood-meow
+   at commit 8ac4299. It is not syn's work. It keeps its own
+   license files, LICENSE-MIT and LICENSE-APACHE, inside that
+   folder. The built tool in tools/meow was built from that source.
+
+3. The original game.
+   Alley Cat is a game from 1984 by Bill Williams, published by
+   Synapse Software. The name Alley Cat, the characters Freddy and
+   Felicia, and the original art and music belong to their owners.
+   This repository is an unofficial remake. It remakes the rules
+   in text, in the MEOW language. It is not a copy of the old
+   program code. The MIT License in this repository covers only
+   the original work listed in item 1. It does not give rights
+   to the original game, its name, its characters, or its art.
