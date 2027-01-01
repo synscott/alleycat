@@ -1,0 +1,92 @@
+# A turn that carries a word each way (sys20, sys21). Plain yield and resume
+# are unchanged; a mismatch is a checked fault, never an extra word.
+# 1. sys21 starts a child with 5 on top of her start integer. She yields 0:
+#    the root gets 0 under status 2, a real answer. It sends 7 back, and
+#    she prints it and returns.
+# 2. A child waiting in sys20 is resumed plainly: she faults, -1.
+# 3. A child resumed plainly tries sys20: she faults, -1.
+# 4. A fiber uses sys21 on a child waiting at a plain yield: the fiber
+#    faults, since nothing would receive the value, -1.
+# Between 1 and 2, and again once 2 has reused that slot, sys21 on the
+# finished first life's handle leaves exactly its answer 0 over a sentinel
+# 99. The value sent is gone, and the new life never sees it.
+num 1
+num 0
+sys2
+save 0
+global 0
+num 5
+sys21
+say
+say
+global 0
+num 7
+sys21
+say
+num 99
+global 0
+num 3
+sys21
+say
+say
+
+num 1
+num 0
+sys2
+save 1
+num 99
+global 0
+num 3
+sys21
+say
+say
+global 1
+num 5
+sys21
+say
+say
+global 1
+resume
+say
+drop
+
+num 1
+num 0
+sys2
+resume
+say
+drop
+
+num 2
+num 0
+fiber
+resume
+say
+drop
+ret
+
+# Prints what is on top, answers 0, then prints the reply.
+label 1
+say
+num 0
+sys20
+say
+ret
+
+# A fiber whose child yields plainly, then sends her a value anyway.
+label 2
+drop
+num 3
+num 0
+fiber
+dup
+resume
+drop
+num 9
+sys21
+ret
+
+label 3
+drop
+yield
+ret

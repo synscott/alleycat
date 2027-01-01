@@ -1,0 +1,108 @@
+# Byte buffers (bytes), the same on the hosted VM, the kitchen and AOT.
+# Each refused operation runs in a child: resume gives -1 over the diagnostic.
+num 4
+bytes
+save 0
+global 0
+size
+say
+global 0
+num 3
+get
+say
+global 0
+num 3
+num 255
+put
+global 0
+num 0
+num 1
+sub
+get
+say
+global 0
+num 0
+num 4
+sub
+num 7
+put
+global 0
+num 0
+get
+say
+num 11
+call 1
+num 12
+call 1
+num 13
+call 1
+num 14
+call 1
+num 15
+call 1
+num 16
+call 1
+num 17
+call 1
+num 18
+call 1
+# The largest buffer, zeroed at its last byte.
+num 1024
+bytes
+num 1023
+get
+say
+ret
+label 1
+save 1
+global 1
+num 0
+fiber
+resume
+say
+say
+ret
+label 11
+global 0
+num 4
+get
+ret
+label 12
+global 0
+num 0
+num 5
+sub
+get
+ret
+label 13
+global 0
+num 0
+num 256
+put
+ret
+label 14
+global 0
+num 0
+num 0
+num 1
+sub
+put
+ret
+label 15
+num 0
+bytes
+ret
+label 16
+num 1025
+bytes
+ret
+label 17
+global 0
+num 1
+append
+ret
+label 18
+global 0
+num 0
+delete
+ret

@@ -1,0 +1,9 @@
+# A child that never stops runs the kitchen out of fuel. That isn't a fault the
+# child can be blamed for alone, so the machine stops: the fond stars slot 1.
+num 1
+num 0
+fiber
+resume
+ret
+label 1
+jump 1

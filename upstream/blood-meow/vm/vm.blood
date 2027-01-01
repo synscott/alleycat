@@ -1,0 +1,400 @@
+// MEOW values are cheap copies. Strings, mutable collections and fibers live
+// for one invocation; aliases (including across calls and fibers) share IDs.
+@derive(Copy, Eq)
+struct VmVal { tag: i64, n: i64 } // integer, string, vector, map, fiber, bytes
+struct VmObject { keys: Vec<VmVal>, items: Vec<VmVal> }
+struct VmFrame { back: u64, slots: Map<i64,VmVal> }
+struct VmFiber {
+    pc: u64, stack: Vec<VmVal>, frames: Vec<VmFrame>,
+    active: bool, closed: bool, pid: i64
+}
+struct VmArena { texts: Vec<str>, objects: Vec<VmObject> }
+
+fn vm_num(n:i64) -> VmVal { VmVal { tag: 0, n } }
+
+fn vm_text(mut mem:VmArena, move s:str) -> VmVal {
+    let n = mem.texts.len().to_i64()
+    mem.texts.push(move s)
+    VmVal { tag: 1, n }
+}
+
+fn vm_frame(back:u64) -> VmFrame {
+    VmFrame { back, slots: Map.new<i64,VmVal>() }
+}
+
+fn vm_fiber(pc:u64) -> VmFiber {
+    VmFiber { pc, stack: [], frames: [vm_frame(0)], active: false, closed: false, pid: -1 }
+}
+
+// One instruction can walk a long text or a list that holds itself many times over, so
+// these walks spend `work`, one per value or byte. Below zero they give up early, and
+// execute() stops the program before it can use the answer.
+fn vm_size(mem:VmArena, v:VmVal, mut work:i64) -> i64 {
+    if v.tag == 1 {
+        work = work - mem.texts[v.n.to_u64()].len().to_i64()
+        let count:i64 = 0
+        for _ in mem.texts[v.n.to_u64()].chars() { count = count + 1 }
+        return count
+    }
+    if v.tag == 2 || v.tag == 3 || v.tag == 5 { return mem.objects[v.n.to_u64()].items.len().to_i64() }
+    -1
+}
+
+fn vm_truth(mem:VmArena, v:VmVal, mut work:i64) -> bool {
+    if v.tag == 0 { return v.n != 0 }
+    vm_size(mem, v, mut work) != 0
+}
+
+fn vm_equal(mem:VmArena, a:VmVal, b:VmVal, depth:u64, mut work:i64) -> bool {
+    work = work - 1
+    if work < 0 { return false }
+    if a == b { return true }
+    if a.tag != b.tag || depth > 128 { return false }
+    if a.tag == 1 {
+        let len = mem.texts[a.n.to_u64()].len()
+        if len != mem.texts[b.n.to_u64()].len() { return false }
+        work = work - len.to_i64()
+        return mem.texts[a.n.to_u64()] == mem.texts[b.n.to_u64()]
+    }
+    if a.tag != 2 && a.tag != 3 && a.tag != 5 { return false }
+    let x = mem.objects[a.n.to_u64()]
+    let y = mem.objects[b.n.to_u64()]
+    if x.items.len() != y.items.len() { return false }
+    for i in 0..x.items.len() {
+        let j = i
+        if a.tag == 3 {
+            j = vm_find(mem,y.keys,x.keys[i],mut work)
+            if j == y.keys.len() { return false }
+        }
+        if !vm_equal(mem,x.items[i],y.items[j],depth + 1,mut work) { return false }
+    }
+    true
+}
+
+fn vm_find(mem:VmArena, rows:Vec<VmVal>, v:VmVal, mut work:i64) -> u64 {
+    for i in 0..rows.len() {
+        if vm_equal(mem,rows[i],v,0,mut work) { return i }
+        if work < 0 { break }
+    }
+    rows.len()
+}
+
+fn vm_show(mem:VmArena, v:VmVal, depth:u64, mut work:i64) -> str {
+    let path = Vec.new<i64>()
+    vm_format(mem,v,depth,mut path,mut work)
+}
+
+fn vm_format(mem:VmArena, v:VmVal, depth:u64, mut path:Vec<i64>, mut work:i64) -> str {
+    work = work - 1
+    if work < 0 { return "" }
+    if v.tag == 0 { return "${v.n}" }
+    if v.tag == 1 {
+        work = work - mem.texts[v.n.to_u64()].len().to_i64()
+        let s = mem.texts[v.n.to_u64()].clone()
+        if depth == 0 { return s }
+        return "'${s.replace("\\","\\\\").replace("'","\\'").replace("\n","\\n")}'"
+    }
+    if v.tag == 4 { return "<fiber ${v.n}>" }
+    if v.tag == 5 {
+        let items = mem.objects[v.n.to_u64()].items
+        work = work - items.len().to_i64()
+        let out = "bytes["
+        for i in 0..items.len() {
+            if i > 0 { out.push(", ") }
+            out.push("${items[i].n}")
+        }
+        out.push("]")
+        return out
+    }
+    if path.contains(v.n) { return if v.tag == 2 { "[...]" } else { "{...}" } }
+    if depth >= 128 { return "..." }
+    path.push(v.n)
+    let obj = mem.objects[v.n.to_u64()]
+    let out = if v.tag == 2 { "[" } else { "{" }
+    for i in 0..obj.items.len() {
+        if work < 0 { break }
+        if i > 0 { out.push(", ") }
+        if v.tag == 3 {
+            out.push(vm_format(mem,obj.keys[i],depth + 1,mut path,mut work))
+            out.push(": ")
+        }
+        out.push(vm_format(mem,obj.items[i],depth + 1,mut path,mut work))
+    }
+    out.push(if v.tag == 2 { "]" } else { "}" })
+    let _ = path.pop() ?? -1
+    out
+}
+
+fn vm_erase(mut rows:Vec<VmVal>, index:u64, mut work:i64) {
+    work = work - (rows.len() - index).to_i64()
+    for i in index+1..rows.len() { rows[i-1] = rows[i] }
+    let _ = rows.pop() ?? vm_num(0)
+}
+
+fn vm_arity(op:i64) -> u64 {
+    match op {
+        21 => 3,
+        15 | 16 | 17 | 20 | 22 | 23 | 25 | 27 | 38 | 70 => 2,
+        3 | 5 | 8 | 11 | 12 | 13 | 14 | 24 | 26 | 28 | 30 | 36 | 37 | 69 | 71 => 1,
+        _ => 0,
+    }
+}
+
+fn execute(program: Program, limit: i64, mut trace: Trace) -> str needs { std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    let mem = VmArena { texts: [], objects: [] }
+    let shared = Map.new<i64,VmVal>()
+    let tasks:Vec<VmFiber> = [vm_fiber(0)]
+    tasks[0].active = true
+    let running:Vec<u64> = [0]
+    let fuel = limit
+    let work = limit * 64
+    // sys14 reads stdin to EOF on first use, then hands out one byte per call.
+    let input = std.bytes.Bytes.new()
+    let input_read = false
+    let input_at: u64 = 0
+    loop {
+        let t = running[running.len()-1]
+        let pc = tasks[t].pc
+        let done = tasks[t].closed || pc >= program.code.len()
+        let suspended = false
+        let fault = ""
+        if !done {
+            let ins = program.code[pc]
+            let op = ins.op
+            let a = ins.arg
+            if fuel <= 0 { return "line ${ins.line}: out of lives (instruction limit)" }
+            fuel = fuel - 1
+            tasks[t].pc = pc + 1
+            let f = tasks[t].frames.len() - 1
+            let arity = vm_arity(op)
+            if tasks[t].stack.len() < arity {
+                fault = if op == 13 { "list index out of range" } else { "pop from empty list" }
+            } else {
+                let x = vm_num(0)
+                let y = vm_num(0)
+                let z = vm_num(0)
+                if arity >= 3 { z = tasks[t].stack.pop() ?? vm_num(0) }
+                if arity >= 2 { y = tasks[t].stack.pop() ?? vm_num(0) }
+                if arity >= 1 { x = tasks[t].stack.pop() ?? vm_num(0) }
+                match op {
+                    0 => tasks[t].stack.push(vm_num(a)),
+                    1 => {
+                        work = work - ins.text.len().to_i64()
+                        let value = vm_text(mut mem, ins.text.clone())
+                        tasks[t].stack.push(value)
+                    },
+                    2 | 4 => {
+                        let slot = if op == 2 { tasks[t].frames[f].slots.lookup(a) } else { shared.lookup(a) }
+                        if slot is .Some(v) { tasks[t].stack.push(v) } else { fault = "$a" }
+                    },
+                    3 => tasks[t].frames[f].slots.insert(a,x),
+                    5 => shared.insert(a,x),
+                    6 => {},
+                    7 | 8 | 9 => {
+                        if op != 8 || !vm_truth(mem,x,mut work) {
+                            if op == 9 { tasks[t].frames.push(vm_frame(pc+1)) }
+                            tasks[t].pc = program.labels.get(a) ?? program.code.len()
+                        }
+                    },
+                    10 => {
+                        if f == 0 { done = true }
+                        else {
+                            let frame = tasks[t].frames.pop() ?? vm_frame(0)
+                            tasks[t].pc = frame.back
+                        }
+                    },
+                    11 | 12 => {
+                        let shown = vm_show(mem,x,0,mut work)
+                        if work >= 0 {
+                            vm_print(mut trace, shown)
+                            if op == 11 { vm_print(mut trace,"\n") }
+                        }
+                    },
+                    13 => {
+                        tasks[t].stack.push(x)
+                        tasks[t].stack.push(x)
+                    },
+                    14 => {},
+                    15 | 16 | 70 => {
+                        if x.tag != 0 || y.tag != 0 { fault = "expected integers" }
+                        else if op == 70 { tasks[t].stack.push(vm_num(if x.n < y.n { 1 } else { 0 })) }
+                        else {
+                            let sum:Option<i64> = if op == 15 { try std.i64.checked_add(x.n,y.n) } else { try std.i64.checked_sub(x.n,y.n) }
+                            if sum is .Some(n) { tasks[t].stack.push(vm_num(n)) }
+                            else { fault = "integer overflow" }
+                        }
+                    },
+                    17 => tasks[t].stack.push(vm_num(if vm_equal(mem,x,y,0,mut work) { 1 } else { 0 })),
+                    18 | 19 => {
+                        tasks[t].stack.push(VmVal { tag: op-16, n: mem.objects.len().to_i64() })
+                        mem.objects.push(VmObject { keys: [], items: [] })
+                    },
+                    20 | 21 | 22 => {
+                        if x.tag == 5 {
+                            let len = vm_size(mem,x,mut work)
+                            let idx = if y.n < 0 { len + y.n } else { y.n }
+                            if op == 22 { fault = "byte buffer has a fixed size" }
+                            else if y.tag != 0 { fault = "invalid object or index" }
+                            else if op == 21 && (z.tag != 0 || z.n < 0 || z.n > 255) { fault = "expected byte" }
+                            else if idx < 0 || idx >= len { fault = "list index out of range" }
+                            else if op == 20 { tasks[t].stack.push(mem.objects[x.n.to_u64()].items[idx.to_u64()]) }
+                            else { mem.objects[x.n.to_u64()].items[idx.to_u64()] = z }
+                        } else if x.tag == 3 {
+                            let obj = x.n.to_u64()
+                            let j = vm_find(mem,mem.objects[obj].keys,y,mut work)
+                            if y.tag == 2 || y.tag == 3 || y.tag == 5 { fault = "unhashable key" }
+                            else if j == mem.objects[obj].keys.len() {
+                                if op == 21 {
+                                    mem.objects[obj].keys.push(y)
+                                    mem.objects[obj].items.push(z)
+                                } else { fault = vm_show(mem,y,1,mut work) }
+                            } else if op == 20 { tasks[t].stack.push(mem.objects[obj].items[j]) }
+                            else if op == 21 { mem.objects[obj].items[j] = z }
+                            else {
+                                vm_erase(mut mem.objects[obj].keys,j,mut work)
+                                vm_erase(mut mem.objects[obj].items,j,mut work)
+                            }
+                        } else if (x.tag == 2 || (x.tag == 1 && op == 20)) && y.tag == 0 {
+                            let len = vm_size(mem,x,mut work)
+                            let idx = if y.n < 0 { len + y.n } else { y.n }
+                            if idx < 0 || idx >= len { fault = "list index out of range" }
+                            else {
+                                let j = idx.to_u64()
+                                let obj = x.n.to_u64()
+                                if x.tag == 1 {
+                                    let s = mem.texts[obj].clone()
+                                    let start:u64 = 0
+                                    let pos:u64 = 0
+                                    for k in 0..s.len() {
+                                        if s.is_char_boundary(k) {
+                                            if pos == j { start = k }
+                                            pos = pos + 1
+                                        }
+                                    }
+                                    let end = start + 1
+                                    loop {
+                                        if s.is_char_boundary(end) { break }
+                                        end = end + 1
+                                    }
+                                    let ch = vm_text(mut mem,s[start..end].clone())
+                                    tasks[t].stack.push(ch)
+                                } else if op == 20 { tasks[t].stack.push(mem.objects[obj].items[j]) }
+                                else if op == 21 { mem.objects[obj].items[j] = z }
+                                else { vm_erase(mut mem.objects[obj].items,j,mut work) }
+                            }
+                        } else { fault = "invalid object or index" }
+                    },
+                    23 | 24 | 25 => {
+                        if x.tag == 5 { fault = "byte buffer has a fixed size" }
+                        else if x.tag != 2 { fault = "expected vector" }
+                        else {
+                            let obj = x.n.to_u64()
+                            if op == 23 {
+                                mem.objects[obj].items.push(y)
+                            } else {
+                                let i = if op == 24 { 0 } else { vm_find(mem,mem.objects[obj].items,y,mut work) }
+                                if i == mem.objects[obj].items.len() {
+                                    fault = if op == 24 { "pop from empty list" } else { "list.remove(x): x not in list" }
+                                } else {
+                                    let value = mem.objects[obj].items[i]
+                                    vm_erase(mut mem.objects[obj].items,i,mut work)
+                                    if op == 24 { tasks[t].stack.push(value) }
+                                }
+                            }
+                        }
+                    },
+                    26 => {
+                        let len = vm_size(mem,x,mut work)
+                        if len < 0 { fault = "expected collection" } else { tasks[t].stack.push(vm_num(len)) }
+                    },
+                    27 => {
+                        if x.tag != 0 || !program.labels.contains(x.n) { fault = vm_show(mem,x,1,mut work) }
+                        else {
+                            let child = vm_fiber(program.labels.get(x.n) ?? 0)
+                            child.stack.push(y)
+                            let id = tasks.len().to_i64()
+                            tasks.push(move child)
+                            tasks[t].stack.push(VmVal {tag:4, n:id})
+                        }
+                    },
+                    28 => {
+                        if x.tag != 4 { fault = "expected fiber" }
+                        else {
+                            let id = x.n.to_u64()
+                            if tasks[id].active { fault = "generator already executing" }
+                            else if tasks[id].closed { tasks[t].stack.push(vm_num(0)) }
+                            else {
+                                let pid = tasks[id].pid
+                                if pid > 0 { vm_event(mut trace,"resume",pid) }
+                                tasks[id].active = true
+                                running.push(id)
+                            }
+                        }
+                    },
+                    29 => suspended = t != 0,
+                    30 => {
+                        fault = vm_show(mem,x,0,mut work)
+                    },
+                    // Recipes announce queue changes and bind PIDs independently of storage.
+                    36 | 37 | 38 => {
+                        if x.tag != 0 || x.n <= 0 || x.n > 2147483647 { fault = "expected PID in 1..2147483647" }
+                        else if op != 38 {
+                            vm_event(mut trace,if op == 36 { "enqueue" } else { "cancel" },x.n)
+                        } else if y.tag != 4 { fault = "expected fiber" }
+                        else {
+                            let id = y.n.to_u64()
+                            if tasks[id].active || tasks[id].closed { fault = "expected inactive live fiber" }
+                            else {
+                                tasks[id].pid = x.n
+                                tasks[t].stack.push(y)
+                            }
+                        }
+                    },
+                    // bytes (sys40): a zeroed, fixed-size byte buffer.
+                    71 => {
+                        if x.tag != 0 || x.n < 1 || x.n > 1024 { fault = "expected size in 1..1024" }
+                        else {
+                            let items:Vec<VmVal> = []
+                            for _ in 0..x.n.to_u64() { items.push(vm_num(0)) }
+                            tasks[t].stack.push(VmVal { tag: 5, n: mem.objects.len().to_i64() })
+                            mem.objects.push(VmObject { keys: [], items })
+                        }
+                    },
+                    45 => {
+                        if !input_read {
+                            input = std.sys.Stdio.read_all_bytes(1048576)?
+                            input_read = true
+                        }
+                        if input_at < input.len() {
+                            tasks[t].stack.push(vm_num(input.byte(input_at).to_i64()))
+                            input_at = input_at + 1
+                        } else { tasks[t].stack.push(vm_num(-1)) }
+                    },
+                    69 => {
+                        if x.tag != 0 || x.n < 0 || x.n > 255 { fault = "expected byte" }
+                        else { vm_emit(mut trace, x.n.to_u8()) }
+                    },
+                    _ => return "line ${ins.line}: unsupported system instruction",
+                }
+            }
+            if work < 0 { return "line ${ins.line}: out of lives (work limit)" }
+            if !fault.is_empty() || op == 30 {
+                fault = "line ${ins.line} (${workload_name(op)}): $fault"
+            }
+        }
+        if done || suspended || !fault.is_empty() {
+            if t == 0 { return fault }
+            let pid = tasks[t].pid
+            if pid > 0 { vm_event(mut trace,if suspended { "yield" } else if done { "done" } else { "fault" },pid) }
+            tasks[t].active = false
+            tasks[t].closed = !suspended
+            let _ = running.pop() ?? 0
+            let caller = running[running.len()-1]
+            if !fault.is_empty() {
+                let message = vm_text(mut mem, move fault)
+                tasks[caller].stack.push(message)
+                tasks[caller].stack.push(vm_num(-1))
+            } else { tasks[caller].stack.push(vm_num(if suspended { 1 } else { 0 })) }
+        }
+    }
+}

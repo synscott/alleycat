@@ -1,0 +1,34 @@
+# The same isolated worker twice, the second after the first ends. Each
+# life must get a fresh, zeroed pool: the slot's arena is reused.
+num 1
+call 1
+num 1
+call 1
+ret
+label 1
+num 2
+num 0
+sys2
+resume
+say
+ret
+label 2
+num 1024
+bytes
+dup
+num 1023
+get
+say
+num 1023
+num 255
+put
+num 1
+bytes
+drop
+num 1
+bytes
+drop
+num 1
+bytes
+drop
+ret

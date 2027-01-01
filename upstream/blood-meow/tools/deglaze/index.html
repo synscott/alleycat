@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>Deglaze / Curiosity Fond reader</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#eff4f2;--dim:#a1b4b6;--rim:#314248;--mint:#6de5b2;--ice:#a8cbff;--sun:#ffc57a;--red:#ff93aa;--bg:#0b1317;--panel:#101c21}
+body{margin:0;background:radial-gradient(ellipse at 12% 0,#17312d66,transparent 40%),var(--bg);color:var(--ink);font:14px/1.55 ui-monospace,Consolas,"Liberation Mono",monospace}
+main{max-width:1180px;margin:auto;padding:22px clamp(12px,4vw,50px) 42px}
+header,.bar,.row,.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.bar{justify-content:space-between}
+header{padding-bottom:20px;border-bottom:1px solid var(--rim)}
+h1,h2,p{margin:0}h1{font-size:30px;letter-spacing:-2px;line-height:1.25}h2{font:600 19px/1.25 system-ui,sans-serif;letter-spacing:-.5px}
+small,.dim{color:var(--dim);font-size:12px}
+.cat{color:var(--mint);flex:none;width:54px;height:46px}
+button,textarea{font:inherit;color:inherit;border:1px solid #41575e;background:#17272e;border-radius:7px;padding:8px 13px}
+button{cursor:pointer}button:hover:not(:disabled){border-color:var(--mint);color:var(--mint)}
+button:disabled{cursor:default;opacity:.5}
+button.primary{background:var(--mint);color:#082017;font-weight:bold;border-color:var(--mint)}
+button.primary:hover:not(:disabled){color:#000;background:#aafad5}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+section,details{border:1px solid var(--rim);border-radius:12px;background:var(--panel);margin:16px 0;overflow:hidden}
+section,details{padding:18px}
+.tag{font-size:11px;text-transform:uppercase;letter-spacing:1.6px;color:var(--dim)}
+.mint,#source{color:var(--mint)}
+textarea{display:block;width:100%;margin:10px 0;resize:vertical}
+summary{cursor:pointer;color:var(--ice)}
+#source{margin:16px 0;overflow-wrap:anywhere}
+#notice:not(:empty){color:var(--red);margin:14px 0}
+#report{overflow-wrap:anywhere}
+h2{margin-bottom:6px}
+h3{font-size:16px;margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.cards section{margin:0;align-self:start}
+.current{border-color:var(--red)}
+.current h3{color:var(--red)}
+.warn{color:var(--sun);margin-top:8px}
+.register{color:var(--ice);margin:4px 0}
+.word{border-top:1px solid var(--rim);margin-top:8px;padding-top:8px}
+.word b{font-size:16px}
+.stack{margin-top:16px}
+footer{text-align:center;color:var(--dim)}
+</style>
+<main>
+<header>
+<div class="row">
+<svg class="cat" viewBox="0 0 52 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M7 19V4l12 9h14L45 4v15q8 21-19 21T7 19Z"/><path d="M16 21v6m20-6v6m-13 2 3 3 3-3M1 25l10 2M1 32l10-1m30-4 10-2m-10 6 10 1"/></svg>
+<div><h1>Deglaze<span class="mint">_</span></h1><div class="tag">Curiosity · Fond reader</div></div></div>
+<div class="controls">
+<button id="demo">Child crash</button>
+<button id="paste" aria-controls="input" aria-expanded="false">Paste</button>
+<button class="primary" id="open">Open capture ↑</button>
+<input type="file" id="file" hidden>
+</div></header>
+<section id="input" hidden>
+<label for="text">Serial output including ! and the final newline · 1 MiB max</label>
+<textarea id="text" rows="6" spellcheck="false"></textarea>
+<button class="primary" id="load">Read Fond</button>
+</section>
+<noscript>Enable JavaScript to read the capture locally.</noscript>
+<div id="source" role="status"></div>
+<div id="notice" role="alert"></div>
+<div id="report"></div>
+<details><summary>Reading the evidence</summary>
+<p>The star marks the current slot. Active is a separate VM flag: a nested caller can still be active. PID is for tracing, not task identity. PID 0 here means no tracing PID.</p>
+<p>SP counts stack words. FP is the frame index. Words are unsigned, bottom first. The top byte can indicate a handle; the dump does not include object contents.</p>
+<p>In the child-crash demo, the root is the parent. The child drops its only word, then tries to drop another. Look for the parent's sentinel 7 in slot 0. Other dumps do not say who called whom.</p>
+</details>
+<footer>/ᐠ｡ꞈ｡ᐟ\ &nbsp; Local only · no telemetry</footer>
+</main>
+<script>
+"use strict";
+const LIMIT = 1024 * 1024;
+const DEMO = `!
+@fond:runtime
+@task:0:0:1:0:0:0
+@stack:0:7
+@task*:1:0:0:0:1:0
+@stack:1
+`;
+
+function uint(s) {
+  if (!/^(0|[1-9][0-9]{0,19})$/.test(s) || BigInt(s) >= 1n << 64n)
+    throw Error("Expected an unsigned decimal 64-bit word.");
+  return BigInt(s);
+}
+
+function describe(value) {
+  const tag = Number(value >> 56n);
+  const names = {129:"string address",130:"vector index",131:"map index",132:"fiber slot",133:"fault number"};
+  if (names[tag]) return "0x" + tag.toString(16) + " · " + names[tag] + " " + BigInt.asUintN(56,value);
+  return value >> 63n ? "signed view: " + BigInt.asIntN(64,value) : "untagged word";
+}
+
+// The UART may put ! immediately after non-newline-terminated recipe output.
+// Do not search for a usable suffix after a malformed or second Fond.
+function parse(text) {
+  if (text.length > LIMIT || new Blob([text]).size > LIMIT) throw Error("Capture exceeds 1 MiB.");
+  const data = text.replace(/\r\n/g,"\n");
+  const marker = data.indexOf("!\n@fond");
+  if (marker < 0) throw Error("Unknown or truncated capture. Expected ! followed by a Fond header.");
+  if (data.indexOf("!\n@fond",marker+1) >= 0) throw Error("Multiple dumps. Select one incident.");
+  const dump = data.slice(marker+2);
+  // Header + line + eight task/stack pairs, including a full 32-word stack per slot.
+  if (dump.length > 8192) throw Error("Oversized dump or extra serial output.");
+  const lines = dump.split("\n");
+  let cursor = 0;
+  function next() {
+    if (cursor >= lines.length - 1) throw Error("Missing record or final newline.");
+    return lines[cursor++];
+  }
+  const header = next().split(":");
+  let trap = null;
+  if (header.length === 5 && header[0] === "@fond" && header[1] === "trap")
+    trap = header.slice(2).map(uint);
+  else if (header.join(":") !== "@fond:runtime") throw Error("Unknown Fond header.");
+  const tasks = [];
+  const result = {trap, tasks, line:null, warning:null};
+  try {
+    if (lines[cursor].startsWith("@line:")) {
+      const line = uint(next().slice(6));
+      if (!line) throw Error("Expected one-based source line.");
+      result.line = line;
+    }
+    let starred = false;
+    while (cursor < lines.length-1 || lines[cursor] !== "") {
+      const fields = next().split(":");
+      const current = fields[0] === "@task*";
+      if (fields.length !== 7 || (!current && fields[0] !== "@task"))
+        throw Error("Unexpected record; expected @task or @task*.");
+      const [slot,pid,sp,fp,active,closed] = fields.slice(1).map(uint);
+      // call_at increments fp before checking overflow; 8 is observable at panic.
+      if (slot !== BigInt(tasks.length) || slot >= 8n || sp > 32n || fp > 8n || active > 1n || closed > 1n)
+        throw Error("Bad slot sequence, stack size, frame index or flags.");
+      if (current && starred) throw Error("More than one current slot.");
+      const stack = next().split(":");
+      if (stack[0] !== "@stack" || stack[1] !== fields[1] || stack.length !== Number(sp)+2)
+        throw Error("Stack does not match slot or SP.");
+      const words = stack.slice(2).map(uint);
+      tasks.push({slot,pid,sp,fp,active,closed,current,words});
+      starred ||= current;
+    }
+    if (!starred) throw Error("Missing current slot.");
+  } catch (error) {
+    result.warning = "Incomplete or invalid dump. " + error.message + " Showing only preceding task/stack pairs.";
+  }
+  return result;
+}
+</script>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const source = byId("source"), notice = byId("notice"), report = byId("report");
+
+function add(parent, tag, text="", style="") {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  node.className = style;
+  parent.append(node);
+  return node;
+}
+
+function render({trap,line,tasks,warning}, demo) {
+  notice.textContent = warning || "";
+  const head = add(report,"section");
+  add(head,"h2",trap ? "Machine trap" : "Runtime panic");
+  if (trap) trap.forEach((word,i) => {
+    add(head,"p",["mcause","mepc","mtval"][i]+"  "+word+" · 0x"+word.toString(16),"register");
+  });
+  if (line !== null) add(head,"p","Reported source line "+line,"register");
+  add(head,"p",tasks.length+(tasks.length===1 ? " slot" : " slots")+" shown · PID is not identity. No generation or restart record.");
+  add(head,"p","Fond has no end marker. Even a clean last pair cannot prove the dump is complete.","warn");
+  const cards = add(report,"div","","cards");
+  for (const task of tasks) {
+    const {slot,pid,sp,fp,active,closed,current,words} = task;
+    const card = add(cards,"section","",current ? "current" : "");
+    const bar = add(card,"div","","bar");
+    add(bar,"h3","Slot "+slot+(current ? " * current" : "")+(slot===0n ? " · root" : ""));
+    add(bar,"span","PID "+pid,"dim");
+    add(card,"p",`SP ${sp} · FP ${fp} · active ${active} · closed ${closed}`);
+    add(card,"div",sp ? "Stack · bottom first" : "Empty stack","tag stack");
+    words.forEach((word,i) => {
+      const row = add(card,"div","","word");
+      add(row,"span","["+i+"] ","dim");
+      add(row,"b",word.toString(),"mint");
+      add(row,"div","0x"+word.toString(16).padStart(16,"0")+" · "+describe(word),"dim");
+    });
+    if (demo && slot===0n) add(card,"p","Parent sentinel: 7 still on the stack.","register");
+  }
+}
+
+function togglePaste(show) {
+  byId("input").hidden = !show;
+  byId("paste").setAttribute("aria-expanded",String(show));
+  if (show) byId("text").focus();
+}
+
+let request = 0;
+async function load(label, input, demo=false) {
+  const ticket = ++request;
+  report.replaceChildren();
+  notice.textContent = "";
+  source.textContent = label;
+  try {
+    if (input.size > LIMIT) throw Error("Capture exceeds 1 MiB.");
+    const text = typeof input === "string" ? input : await input.text();
+    if (ticket !== request) return;
+    const data = parse(text);
+    render(data,demo);
+    if (!data.warning) togglePaste(false);
+  } catch (error) {
+    if (ticket === request) notice.textContent = error.message;
+  }
+}
+function showDemo() { load("Historical demo · child crash · 83487a2 (before #22)",DEMO,true); }
+byId("demo").onclick = showDemo;
+byId("paste").onclick = () => togglePaste(byId("input").hidden);
+byId("load").onclick = () => load("Pasted capture",byId("text").value);
+byId("open").onclick = () => byId("file").click();
+byId("file").onchange = event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (file) load("File · "+file.name,file);
+};
+showDemo();
+</script>
+</html>

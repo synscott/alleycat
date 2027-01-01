@@ -1,0 +1,105 @@
+# Send rights (#53). A post names an index in the sender's own table, and
+# only the root fills the table. Receivers RA and RB; senders A and B each
+# hold index 1, to different receivers.
+# - B posts to her index 1: only RB gets the letter, RA finds nothing.
+# - A new cat in B's old slot holds no rights: her post to index 1 faults.
+# - RA ends and a new cat takes her slot: A's right to RA is now stale.
+# - Miso is handed the new cat's endpoint as a plain integer: posting to it
+#   faults, and nothing arrives.
+# Globals: 0 RA, 1 RB, 2 A, 3 B.
+num 1
+num 0
+sys2
+save 0
+num 1
+num 0
+sys2
+save 1
+num 2
+num 0
+sys2
+save 2
+global 2
+num 1
+global 0
+sys18
+sys19
+num 2
+num 0
+sys2
+save 3
+global 3
+num 1
+global 1
+sys18
+sys19
+global 0
+resume
+say
+global 1
+resume
+say
+global 3
+resume
+say
+num 2
+num 0
+sys2
+resume
+say
+drop
+global 0
+resume
+say
+global 1
+resume
+say
+num 1
+num 0
+sys2
+save 0
+global 2
+resume
+say
+num 3
+global 0
+sys18
+sys2
+resume
+say
+drop
+global 0
+resume
+say
+global 0
+resume
+say
+ret
+
+# Receiver: wait once, then take and print what was there.
+label 1
+drop
+yield
+sys17
+dup
+say
+unless 9
+say
+label 9
+ret
+
+# Sender: post 5 by index 1.
+label 2
+drop
+num 1
+num 5
+sys16
+say
+ret
+
+# Miso: post 7 to the endpoint she was given as her input.
+label 3
+num 7
+sys16
+say
+ret

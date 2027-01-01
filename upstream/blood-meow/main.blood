@@ -1,0 +1,120 @@
+// Keep the trace stream machine-readable. Workload output goes to stderr
+// whenever stdout is reserved for the probe.
+priv fn cli_error(message: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("meow: $message")
+    1
+}
+
+priv fn read_library(name: str, near: str, shelf: str) -> Recipe needs { std.sys.Fs }
+    fails { std.sys.IoError, std.Malformed, Stray } {
+    let path = std.path.join(near, "$name.masm")
+    let text = try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { kind: .NotFound, .. } => {
+            path = std.path.join(shelf, "$name.masm")
+            std.sys.Fs.read_text(path)?
+        },
+        _ => ?,
+    }
+    let adopts = adopted(path, text)?
+    Recipe { name: name.clone(), path, text, adopts }
+}
+
+// A recipe and every library it adopts, directly or not, each once. Look beside the
+// recipe first, then in the shelf directory.
+priv fn gather(path: str, shelf: str) -> Vec<Recipe> needs { std.sys.Fs }
+    fails { std.sys.IoError, std.Malformed, Stray } {
+    let near = std.path.parent(path) ?? "."
+    let text = std.sys.Fs.read_text(path)?
+    let all = Vec.new<Recipe>()
+    let adopts = adopted(path, text)?
+    all.push(Recipe { name: "", path: path.clone(), text, adopts })
+    let i: u64 = 0
+    while i < all.len() {
+        let wanted = all[i].adopts.clone()
+        for name in wanted {
+            let home = false
+            for r in all { if r.name == name { home = true } }
+            if !home { all.push(read_library(name, near, shelf)?) }
+        }
+        i = i + 1
+    }
+    all
+}
+
+priv fn cli(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock }
+    fails { std.sys.IoError, std.Malformed, Stray } {
+    let usage = "usage: meow FILE | meow -a [--workload|--probe] FILE [LIBRARIES] | meow -d [--workload|--probe] FILE | meow trace FILE PROBE | meow stats FILE PROBE | meow bpf FILE | meow llvm FILE | meow lint POLICY TARGET | meow inspect FILE... | meow rehearse FILE..."
+    if args.is_empty() { return cli_error(usage) }
+    let cmd = args[0]
+    if cmd == "-h" || cmd == "--help" {
+        std.sys.Stdio.write_out("$usage\n")?
+        return 0
+    }
+    if cmd == "-a" || cmd == "-d" {
+        let probe = args.len() > 1 && args[1] == "--probe"
+        let named = probe || (args.len() > 1 && args[1] == "--workload")
+        let file: u64 = if named { 2 } else { 1 }
+        if cmd == "-a" {
+            if args.len() != file + 1 && args.len() != file + 2 { return cli_error(usage) }
+            let shelf = if args.len() == file + 2 { args[file + 1] } else { "." }
+            std.sys.Stdio.write_out(assemble(gather(args[file], shelf)?, probe)?)?
+        } else {
+            if args.len() != file + 1 { return cli_error(usage) }
+            let src = std.sys.Fs.read_text(args[file])?
+            std.sys.Stdio.write_out(disassemble(parse(src)?, named, probe))?
+        }
+        return 0
+    }
+    if cmd == "bpf" || cmd == "llvm" {
+        if args.len() != 2 { return cli_error(usage) }
+        let src = std.sys.Fs.read_text(args[1])?
+        if cmd == "llvm" { std.sys.Stdio.write_out(llvm_emit(parse(src)?)?)? }
+        else { std.sys.Stdio.write_out(bpf_emit(parse(src)?)?)? }
+        return 0
+    }
+    if cmd == "inspect" || cmd == "rehearse" {
+        if args.len() < 2 { return cli_error(usage) }
+        return inspect_files(args)?
+    }
+    if cmd == "lint" {
+        if args.len() != 3 {
+            std.sys.Stdio.eprintln(usage)
+            return 2
+        }
+        try {
+            let policy = parse(std.sys.Fs.read_text(args[1])?)?
+            let target = parse(std.sys.Fs.read_text(args[2])?)?
+            return hairball(policy, target)?
+        } catch {
+            std.Malformed { at } => std.sys.Stdio.eprintln("hairball: malformed input at $at"),
+            std.sys.IoError { path, .. } => std.sys.Stdio.eprintln("hairball: I/O error: $path"),
+        }
+        return 2
+    }
+    let tracing = cmd == "trace" || cmd == "stats"
+    if tracing && args.len() != 3 || !tracing && args.len() != 1 { return cli_error(usage) }
+    let program = parse(std.sys.Fs.read_text(if tracing { args[1] } else { cmd })?)?
+    let t = if tracing {
+        let probe = parse(std.sys.Fs.read_text(args[2])?)?
+        if !verify_probe(probe) { return cli_error("invalid probe") }
+        new_trace(probe, true)
+    } else { new_trace(program, false) }
+    let fault = execute(program, 1000000, mut t)?
+    if tracing { std.sys.Stdio.write_err_bytes(t.boot)? }
+    else { std.sys.Stdio.write_out(t.boot)? }
+    if !fault.is_empty() { return cli_error(fault) }
+    if t.invalid { return cli_error("probe execution failed") }
+    if cmd == "trace" { std.sys.Stdio.write_out(t.lines)? }
+    if cmd == "stats" { std.sys.Stdio.write_out(stats(t))? }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try { cli(std.os.args())? } catch {
+            std.Malformed { at } => cli_error("malformed input at $at"),
+            Stray { path, line, why } => cli_error("$path:$line: $why"),
+            std.sys.IoError { path, .. } => cli_error("I/O error: $path"),
+        }
+    }
+}

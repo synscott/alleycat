@@ -1,0 +1,32 @@
+# Record each event, count by event kind.
+sys13
+sys11
+sys9
+num 0
+eq
+unless 1
+# Enqueue: remember t_ns by PID.
+sys10
+sys14
+ret
+label 1
+sys9
+num 1
+eq
+unless 2
+# Resume: t_ns - previous enqueue, consume the timer.
+sys10
+sys15
+sub
+sys12
+ret
+label 2
+sys9
+num 2
+eq
+unless 3
+# Cancellation: consume the timer without a sample.
+sys15
+drop
+label 3
+ret

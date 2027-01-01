@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<meta name="description" content="Write a cat in capital letters. The inspector decides if she can come in.">
+<title>Write your own cat · Blood Meow</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f6ecec;--dim:#b79a9d;--rim:#43262b;--red:#ff4d5e;--deep:#dc143c;--mint:#7fe3b4;--bg:#120809;--panel:#1c0e11}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#dc143c33,transparent 55%) no-repeat,var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:24px 14px 48px}
+h1{font-size:clamp(26px,7vw,42px);line-height:1.1;letter-spacing:-1px;margin:0 0 8px}
+p{margin:0 0 12px}.dim{color:var(--dim)}
+code,.word,textarea{font-family:ui-monospace,Consolas,"Liberation Mono",monospace}
+button,input,textarea{font:inherit;color:inherit;background:#2a1519;border:1px solid #5b333a;border-radius:9px;padding:9px 14px}
+button{cursor:pointer}button:hover{border-color:var(--red)}
+:focus-visible{outline:3px solid #ffc57a;outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#door{border:2px solid var(--rim);border-radius:16px;background:var(--panel);padding:18px;margin:18px 0;text-align:center;min-height:132px}
+#door .face{font-size:44px;line-height:1.2}
+#door strong{display:block;font-size:22px}
+#door.in{border-color:var(--mint)}#door.in strong{color:var(--mint)}
+#door.out{border-color:var(--deep)}#door.out strong{color:var(--red)}
+ol{list-style:none;margin:0;padding:0}
+li{border:1px solid var(--rim);border-radius:12px;background:var(--panel);padding:10px;margin:0 0 10px}
+.words{display:flex;flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
+.word{display:inline-flex;border:1px solid #5b333a;border-radius:9px;overflow:hidden}
+.word button{border:0;border-radius:0;padding:0;width:34px;height:42px;font-size:20px;background:#241216}
+.word button[aria-pressed=true]{background:var(--deep);color:#fff;font-weight:700}
+.empty{border:2px dashed #7a4650;border-radius:9px;min-width:136px;height:44px;background:none;color:var(--dim)}
+.means{margin-top:8px}.means small{color:var(--dim)}
+.tools{margin-left:auto}.tools button,.small{padding:5px 10px;font-size:14px}
+details{margin:16px 0}summary{cursor:pointer}
+textarea{width:100%;margin-top:8px}
+#speech{flex:1;min-width:180px}
+footer{margin-top:28px}a{color:#ff9aa5}
+</style>
+<main>
+<h1>Write your own cat 🐈</h1>
+<p>Every word is <code>meow</code>. Only the capitals matter. Tap a letter to change it, and the inspector decides if she can come in.</p>
+<div id="door" role="status" aria-live="polite"><div class="face" aria-hidden="true"></div><strong></strong><span></span></div>
+<ol id="lines"></ol>
+<div class="row"><button id="add">+ another line</button><button id="copy">Copy my cat</button></div>
+<h2>Teach her something</h2>
+<form id="talk" class="row"><input id="speech" maxlength="60" aria-label="Words for your cat to say" placeholder="Happy New Year"><button>Make her say it</button></form>
+<p class="row" style="margin-top:12px" id="cats"><span class="dim">Or meet:</span></p>
+<details><summary>Type or paste meows</summary><textarea id="source" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your program in meows"></textarea></details>
+<footer class="dim"><p>Nothing runs here, and nothing leaves this page. It follows the same rules as <code>meow inspect</code>: no going backwards, one cat only, and no calls to the outside.</p></footer>
+</main>
+<script>
+const OPS = ["num","text","load","store","global","save","label","jump","unless","call","ret","say","show","dup","drop","add","sub","eq","vector","map","get","put","delete","append","shift","remove","size","fiber","resume","yield","fail"];
+const MAX = 2n**63n-1n;
+const name = op => OPS[op] ?? "sys"+(op-31);
+const encode = n => [..."meow"].map((c,i)=>n>>(3-i)&1 ? c.toUpperCase() : c).join("");
+// Written by hand to match parser/meow.grammar. test.mjs compares the answers.
+const EOL = /\r\n|\r|\n/;
+const SPACE = /[ \t]+/;
+
+// One line of nibbles. Returns {op,arg,text}, null for a blank line, or {bad,need}.
+// `need` means it's only unfinished: one more word would help.
+function decode(d) {
+  if (!d.length) return null;
+  let op = d[0], first = 1, arg = 0n, text = "";
+  if (op === 15) {
+    if (d.length < 2) return {bad:"MEOW on its own needs a second word", need:true};
+    op += d[1]; first = 2;
+  }
+  if (op === 1) {
+    if ((d.length-first)%2) return {bad:"each letter she says takes two words", need:true};
+    const bytes = new Uint8Array((d.length-first)/2).map((_,i)=>16*d[first+2*i]+d[first+2*i+1]);
+    try { text = new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes); }
+    catch { return {bad:"those bytes aren't letters"}; }
+  } else if (op < 10) {
+    if (d.length === first) return {bad:name(op)+" needs a number after it", need:true};
+    for (const n of d.slice(first)) {
+      if (arg > MAX/16n) return {bad:"that number is too big for a cat"};
+      arg = 16n*arg+BigInt(n);
+    }
+  } else if (op === 30 && d.length === 3) op = 31+d[2];
+  else if (op === 30 && d.length === 4 && d[2] > 0) op = 31+16*d[2]+d[3];
+  else if (d.length !== first) return {bad:name(op)+" doesn't take extra words"};
+  return {op,arg,text};
+}
+
+function nibbles(line) {
+  return line.split(SPACE).filter(Boolean).map(w => /^[Mm][Ee][Oo][Ww]$/.test(w)
+    ? [...w].reduce((n,c)=>2*n+(c<"a"),0) : null);
+}
+
+// The same answers as `parse` and `inspect` in Blood. tests: node tools/door/test.mjs
+const inspect = source => firstProblem(source).why;
+// {why:""} if she may come in. `need` is set when that line is only unfinished.
+function firstProblem(source) {
+  const code = [], labels = new Map(), lines = source.split(EOL);
+  const broken = (at,need) => ({why:`line ${at}: that isn't a meow program`,need:need && `line ${at}: ${need}.`});
+  for (const [i,line] of lines.entries()) {
+    const d = nibbles(line);
+    if (d.includes(null)) return broken(i+1);
+    const ins = decode(d);
+    if (!ins) continue;
+    if (ins.bad) return broken(i+1,ins.need && ins.bad);
+    if (ins.op === 6) {
+      if (labels.has(ins.arg)) return broken(i+1);
+      labels.set(ins.arg,code.length);
+    }
+    code.push({...ins,line:i+1});
+  }
+  for (const {op,arg,line} of code) if (op>6 && op<10 && !labels.has(arg)) return broken(line);
+  for (const [pc,{op,arg,line}] of code.entries()) {
+    const to = op>6 && op<10 ? labels.get(arg) : pc+1;
+    if (to <= pc) return {why:op === 9
+      ? `line ${line}: calls backwards to line ${code[to].line}, so it might never come home`
+      : `line ${line}: chases its own tail (jumps back to line ${code[to].line})`};
+    if (op>26 && op<30) return {why:`line ${line}: more than one cat in here (${name(op)})`};
+    if (op>30) return {why:`line ${line}: wants a call it wasn't given at the door (${name(op)})`};
+  }
+  return {why:""};
+}
+
+// What the door shows. If the first problem is only an unfinished line, ask for the rest.
+function decide(source) {
+  const list = source.split(EOL).map(row=>{ const d=nibbles(row); return d.includes(null) ? {bad:"that word isn't a meow"} : decode(d); });
+  const {why,need} = firstProblem(source);
+  const [look,face,head,note] = list.every(x=>!x) ? ["","🐾","Nobody's at the door",""]
+    : need ? ["","🐾","She's not finished yet",need]
+    : why ? ["out","🫳","Pushed off the table",why+"."] : ["in","🐈","She may come in",""];
+  return {look,face,head,note,list};
+}
+
+const PLAIN = {ret:"goes home",say:"says what she's holding",show:"mutters what she's holding",dup:"picks up another one just like it",drop:"drops it on the floor",add:"adds the two things she's holding",sub:"takes one away from the other",eq:"checks if they're the same",vector:"finds an empty box",map:"finds a box with labels",get:"takes something out of the box",put:"puts something in the box",delete:"bats something out of the box",append:"adds it to the box",shift:"takes the first thing from the box",remove:"finds it in the box and bats it out",size:"counts what's in the box",fiber:"brings a friend",resume:"wakes her friend up",yield:"takes a nap so someone else can go",fail:"falls over on purpose"};
+function means({op,arg,text}) {
+  const n = name(op);
+  return {num:`picks up the number ${arg}`,text:`thinks of “${text}”`,load:`fetches from shelf ${arg}`,store:`puts it on shelf ${arg}`,global:`fetches from everyone's shelf ${arg}`,save:`puts it on everyone's shelf ${arg}`,label:`marks this spot as ${arg}`,jump:`leaps to spot ${arg}`,unless:`leaps to spot ${arg} if it's nothing`,call:`pops over to spot ${arg} and back`}[n] ?? PLAIN[n] ?? "asks the house for something";
+}
+const wordsFor = (op,rest=[]) => [...(op<15 ? [op] : [15,op-15]),...rest].map(encode).join(" ");
+const sayText = t => wordsFor(1,[...new TextEncoder().encode(t)].flatMap(b=>[b>>4,b&15]))+"\n"+wordsFor(11);
+const CATS = {
+  "one who goes home": wordsFor(10),
+  "a polite one": sayText("I just want to sit in this box."),
+  "a tail-chaser": [wordsFor(6,[1]),sayText("One more thing."),wordsFor(7,[1])].join("\n"),
+  "one who brought friends": [wordsFor(6,[1]),wordsFor(29)].join("\n"),
+};
+
+if (typeof document !== "undefined") {
+  const $ = id => document.getElementById(id);
+  let source = "meow";
+  const el = (tag,props={},...kids) => { const e=Object.assign(document.createElement(tag),props); e.append(...kids); return e; };
+  const rows = () => source.split(EOL);
+  function edit(i,line) { const r=rows(); line===null ? r.splice(i,1) : r[i]=line; set(r.join("\n") || "meow"); }
+  function set(next,from) {
+    const at = document.activeElement?.dataset?.at;
+    source = next;
+    if (from !== "source") $("source").value = source;
+    const {look,face,head,note,list} = decide(source);
+    const door = $("door");
+    door.className = look;
+    [face,head,note].forEach((text,i)=>door.children[i].textContent = text);
+    $("lines").replaceChildren(...rows().map((row,i)=>{
+      const words = row.split(SPACE).filter(Boolean), ins = list[i];
+      const box = el("div",{className:"words"});
+      if (words.length > 24 || ins?.bad === "that word isn't a meow") box.append(el("code",{},row));
+      else words.forEach((w,j)=>{
+        const g = el("span",{className:"word",role:"group"}); g.setAttribute("aria-label",w);
+        [...w].forEach((c,k)=>{
+          const b = el("button",{type:"button",textContent:c,onclick:()=>{ const f=c<"a"?c.toLowerCase():c.toUpperCase(); edit(i,words.map((x,n)=>n===j?x.slice(0,k)+f+x.slice(k+1):x).join(" ")); }});
+          b.dataset.at = [i,j,k]; b.setAttribute("aria-pressed",c<"a"); b.setAttribute("aria-label",`${c}, word ${j+1}, line ${i+1}`); g.append(b);
+        });
+        box.append(g);
+      });
+      if (ins?.need) box.append(el("button",{type:"button",className:"empty",textContent:"+ meow",onclick:()=>edit(i,[...words,"meow"].join(" "))}));
+      const tools = el("span",{className:"row tools"});
+      if (!ins?.need) tools.append(el("button",{type:"button",textContent:"+ meow",onclick:()=>edit(i,[...words,"meow"].join(" "))}));
+      if (words.length>1 && words.length<=24) tools.append(el("button",{type:"button",textContent:"− meow",onclick:()=>edit(i,words.slice(0,-1).join(" "))}));
+      tools.append(el("button",{type:"button",textContent:"✕",ariaLabel:`Remove line ${i+1}`,onclick:()=>edit(i,null)}));
+      const line = el("div",{className:"row means"},el("span",{},`${i+1}. ${!ins ? "nothing here yet" : ins.bad ?? means(ins)} `,el("small",{},ins && !ins.bad ? name(ins.op) : "")),tools);
+      return el("li",{},box,line);
+    }));
+    if (at) document.querySelector(`[data-at="${at}"]`)?.focus();
+  }
+  $("add").onclick = () => set(source+"\nmeow");
+  $("source").oninput = e => set(e.target.value,"source");
+  $("copy").onclick = async e => {
+    const b = e.target;
+    try { await navigator.clipboard.writeText(source); b.textContent = "Copied 🐾"; }
+    catch { $("source").closest("details").open = true; $("source").select(); b.textContent = "Selected below"; }
+    setTimeout(()=>b.textContent="Copy my cat",1600);
+  };
+  $("talk").onsubmit = e => { e.preventDefault(); set(sayText($("speech").value || $("speech").placeholder)); };
+  for (const [label,cat] of Object.entries(CATS)) $("cats").append(el("button",{type:"button",className:"small",textContent:label,onclick:()=>set(cat)}));
+  set(source);
+}
+</script>
+</html>

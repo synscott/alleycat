@@ -1,0 +1,50 @@
+# A real shared value makes an accidental global read observable.
+num 73
+save 0
+num 10
+call 1
+num 11
+call 1
+num 12
+call 1
+num 13
+call 1
+# An ordinary child cannot create an isolated worker either.
+num 14
+num 9
+fiber
+resume
+say
+say
+global 0
+say
+ret
+# Each refused operation returns -1 over its diagnostic.
+label 1
+num 9
+sys2
+resume
+say
+say
+ret
+label 10
+global 0
+ret
+label 11
+save 0
+ret
+label 12
+num 15
+num 0
+fiber
+ret
+label 13
+resume
+ret
+label 14
+num 15
+num 0
+sys2
+ret
+label 15
+ret

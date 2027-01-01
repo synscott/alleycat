@@ -1,0 +1,37 @@
+text "["
+show
+num 0
+label 1
+dup
+emit
+num 1
+add
+dup
+num 256
+lt
+unless 2
+jump 1
+label 2
+drop
+text "]"
+say
+# INT_MIN < INT_MAX, the reverse, and equality, without subtracting them.
+num 0
+num 2147483647
+sub
+num 1
+sub
+store 0
+load 0
+num 2147483647
+lt
+say
+num 2147483647
+load 0
+lt
+say
+load 0
+load 0
+lt
+say
+ret

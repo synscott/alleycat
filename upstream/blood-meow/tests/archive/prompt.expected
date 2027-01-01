@@ -1,0 +1,36 @@
+the kitchen is warm. type help
+curiosity> ls
+shell
+hello
+counter
+crash
+curiosity> run hello
+Hello, butterfly!
+hello done
+curiosity> ls
+shell
+hello
+counter
+crash
+curiosity> start mochi
+mochi wakes up. lives so far: 1
+curiosity> run crash
+crash crashed! crash:line 3 (drop): pop from empty list
+everyone else is fine. crash report 1
+curiosity> run  counter 
+counter
+1
+curiosity> run hell
+no such program. try ls
+curiosity> run hellos
+no such program. try ls
+curiosity> run shell
+that's me
+curiosity> run
+no such program. try ls
+curiosity> report
+1 crash: crash:line 3 (drop): pop from empty list
+curiosity> pet mochi
+mochi: prrr
+curiosity> quit
+goodnight!

@@ -1,0 +1,5 @@
+call 1
+ret
+label 1
+yield
+ret

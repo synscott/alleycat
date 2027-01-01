@@ -1,0 +1,123 @@
+# ALLEY CAT build notes -- documentation, written in MEOW.
+# Assembles to docs/build.md: only the word meow, in case variants.
+text "ALLEY CAT -- BUILD"
+say
+text "This game uses MEOW."
+say
+text "MEOW is a small stack language."
+say
+text "It comes from a project called blood-meow."
+say
+text "The game from 1984 only exists as a program file."
+say
+text "The file is called CAT.EXE."
+say
+text "So this game remakes the rules in text."
+say
+text "It is not a copy of the old program code."
+say
+text ""
+say
+text "WHERE THINGS LIVE"
+say
+text "  game/      the game source and the built game"
+say
+text "  docs/      the rules and this build note"
+say
+text "  upstream/  the blood-meow source, as it was released"
+say
+text "  tools/     the built meow tool"
+say
+text "The upstream folder is not our code."
+say
+text "It keeps its own license files."
+say
+text "Read them before you share this folder."
+say
+text ""
+say
+text "TOOLS YOU NEED"
+say
+text "You need Blood 0.0.29."
+say
+text "You need Clang 16 or newer."
+say
+text "Blood is a language for building tools."
+say
+text "Clang builds the final program."
+say
+text ""
+say
+text "BUILD THE TOOL"
+say
+text "Go into the upstream/blood-meow folder."
+say
+text "Run the build script there."
+say
+text "    ./build.sh ../../tools/meow"
+say
+text "This makes the meow tool."
+say
+text "The tool builds MEOW files."
+say
+text "The tool also runs them."
+say
+text ""
+say
+text "BUILD THE GAME"
+say
+text "    tools/meow -a game/alleycat.masm > game/alleycat.meow"
+say
+text "Build the docs the same way."
+say
+text "    tools/meow -a README.masm > README.md"
+say
+text "    tools/meow -a docs/rules.masm > docs/rules.md"
+say
+text "    tools/meow -a docs/build.masm > docs/build.md"
+say
+text "The .md files are built MEOW files."
+say
+text "They use only the word meow."
+say
+text "Run one to read it."
+say
+text "    tools/meow README.md"
+say
+text ""
+say
+text "RUN THE GAME"
+say
+text "    printf 'adddww' | tools/meow game/alleycat.meow"
+say
+text "On a computer, the game reads keys from the input."
+say
+text "When the input ends, Freddy goes home."
+say
+text "On RV64 hardware, boot game/alleycat.meow in the kitchen."
+say
+text "Type keys at the UART."
+say
+text "Each key is one step."
+say
+text ""
+say
+text "MEOW NOTES"
+say
+text "MEOW has no multiply."
+say
+text "MEOW has no divide."
+say
+text "MEOW has no graphics."
+say
+text "Use add and sub for math."
+say
+text "Use emit to print one byte at a time."
+say
+text "Use show to print numbers."
+say
+text "State lives in globals."
+say
+text "Helpers take values on the stack."
+say
+ret

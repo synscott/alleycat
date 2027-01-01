@@ -1,0 +1,54 @@
+text "🐈 One cat. New Year's Eve. Nine lives."
+say
+vector
+store 0
+load 0
+text "the power cut. Somebody had to check the cupboard."
+append
+load 0
+text "a stapler. It cited its sources."
+append
+load 0
+text "the oldest sandwich in the café."
+append
+load 0
+text "yeeting one pod. The trajectory was good."
+append
+load 0
+text "the appetizer. It crashed on purpose."
+append
+load 0
+text "a tiny firefly with a sprout. Worth it."
+append
+load 0
+text "a clock that ran backwards. Landed on feet."
+append
+load 0
+text "going outside to look for the sky. Found it."
+append
+num 9
+store 1
+label 1
+load 1
+num 1
+eq
+unless 2
+jump 3
+label 2
+text "Life "
+show
+load 1
+show
+text " went on "
+show
+load 0
+shift
+say
+load 1
+num 1
+sub
+store 1
+jump 1
+label 3
+text "Life 1 is for 2027. Happy New Year, 🦋. 🐾"
+say

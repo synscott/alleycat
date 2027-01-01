@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline' 'wasm-unsafe-eval';base-uri 'none';form-action 'none'">
+<title>Blood Trail / purrf scheduler traces</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#eff4f2;--dim:#a1b4b6;--rim:#314248;--mint:#6de5b2;--ice:#a8cbff;--sun:#ffc57a;--red:#ff93aa;--bg:#0b1317;--panel:#101c21}
+body{margin:0;background:radial-gradient(ellipse at 12% 0,#17312d66,transparent 40%),var(--bg);color:var(--ink);font:14px/1.55 ui-monospace,Consolas,"Liberation Mono",monospace}
+main{max-width:1180px;margin:auto;padding:22px clamp(12px,4vw,50px) 42px}
+header,.bar,.row,.controls,.key,.stat,.page{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.bar,.page{justify-content:space-between}
+header{padding-bottom:20px;border-bottom:1px solid var(--rim)}
+h1,h2,p{margin:0}h1{font-size:30px;letter-spacing:-2px;line-height:1.25}h2{font:600 19px/1.25 system-ui,sans-serif;letter-spacing:-.5px}
+small,.dim,.key{color:var(--dim);font-size:12px}
+.cat{color:var(--mint);flex:none;width:54px;height:46px}
+button,textarea,select{font:inherit;color:inherit;border:1px solid #41575e;background:#17272e;border-radius:7px;padding:8px 13px}
+button,select{cursor:pointer}button:hover:not(:disabled),button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+button:disabled{cursor:default;opacity:.5}
+button.primary{background:var(--mint);color:#082017;font-weight:bold;border-color:var(--mint)}
+button.primary:hover:not(:disabled){color:#000;background:#aafad5}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+section,details,.panel{border:1px solid var(--rim);border-radius:12px;background:var(--panel);margin:16px 0;overflow:hidden}
+section>.bar,.pad,details{padding:16px 18px}
+#probeResult{flex:1 1 240px;min-width:0;overflow-wrap:anywhere;max-height:7em;overflow:auto}
+#source{color:var(--mint);overflow-wrap:anywhere;max-width:100%}
+#loss{border-left:4px solid var(--sun);color:var(--sun);overflow-wrap:anywhere}
+#notice{margin:12px 0;color:var(--red);overflow-wrap:anywhere}
+textarea{width:100%;display:block;margin:12px 0;resize:vertical;font-size:13px}
+[hidden]{display:none!important}
+.stats{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:1px;background:var(--rim)}
+.stat{background:var(--panel);padding:16px 18px;gap:3px;flex-direction:column;align-items:flex-start;justify-content:center}
+.num{font-size:clamp(18px,2.4vw,28px);font-weight:bold;letter-spacing:-1px}
+.mint,.done{color:var(--mint)}.blue,.enqueue{color:var(--ice)}.cancel{color:var(--sun)}.fault{color:var(--red)}
+.tag{font-size:11px;text-transform:uppercase;letter-spacing:1.6px;color:var(--dim)}
+.key{gap:8px 18px;padding:0 18px 14px}
+.sw{display:inline-block;width:20px;height:10px;margin-right:6px;border-radius:2px}
+.running{background:var(--mint)}
+.wait{background:repeating-linear-gradient(120deg,#35537b 0 4px,#8cb8f3 4px 6px)}
+.lost{background:repeating-linear-gradient(120deg,#604325 0 4px,#fbbd6d 4px 6px)}
+.sleeping{background:repeating-linear-gradient(90deg,#9f8ad8 0 5px,#55447f 5px 8px)}
+.idling{background:#566975;border-block:2px solid #abc1cd}
+.wake,.sleep{color:#d1baff}.interrupt{color:var(--sun)}.idle{color:#c6dbe5}
+#clockSummary{padding:0 18px 14px;color:#d1baff;font-size:13px}
+#scroll,.table{overflow:auto}
+#scroll{border-block:1px solid var(--rim);max-height:53vh;background:#0c161b}
+#plot{--left:124px;min-width:100%;padding-right:18px}
+.lane{display:grid;grid-template-columns:var(--left) 1fr;min-height:68px;border-bottom:1px solid #27393e}
+.lane:last-child{border:0}
+.label{position:sticky;left:0;background:#142329;border-right:1px solid var(--rim);z-index:3;padding:11px 12px;overflow-wrap:anywhere}
+.label small{display:block}
+.axis{min-height:34px;position:sticky;top:0;z-index:3;color:var(--dim);font-size:11px;background:#101c21}
+.axis .label{padding-block:8px}
+.track{position:relative;background:linear-gradient(90deg,#34484d99 1px,transparent 1px) 0/var(--grid) 100%;margin-left:12px}
+.scale{white-space:nowrap;position:absolute;top:9px;transform:translateX(-50%)}
+.seg{position:absolute;top:24px;height:17px;min-width:1px;padding:0;border:0;border-radius:2px;cursor:pointer}
+.seg:hover,.seg:focus-visible{outline:2px solid white;z-index:1}
+.pin{position:absolute;top:43px;z-index:2;transform:translateX(-50%);line-height:17px;padding:0 3px;background:var(--bg);border:1px solid currentColor;font-weight:bold}
+.pin.interrupt,.pin.wake{top:2px}
+.cursor{position:absolute;top:0;bottom:0;border-left:1px solid #fff;pointer-events:none;z-index:1}
+.cursor:before{content:'';display:block;border-top:7px solid white;border-inline:5px solid transparent;margin-left:-5px}
+.selected .label{box-shadow:inset 3px 0 var(--mint)}
+#inspect{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:13px 18px;background:#16262b}
+#info{flex:1;min-width:165px;overflow-wrap:anywhere}
+#info b{display:block}
+#info span{font-size:12px;color:var(--dim)}
+#zoom{accent-color:var(--mint);width:105px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;white-space:nowrap}
+th,td{padding:8px 14px;border-bottom:1px solid #27393e}
+th{color:var(--dim);font-weight:normal;font-size:12px;background:#142329}
+td:first-child,th:first-child{text-align:right}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#1a3036}
+tr[aria-current=true]{background:#21433e;box-shadow:inset 3px 0 var(--mint)}
+td button{padding:2px 7px;min-width:48px;font-size:12px}
+.page{padding:12px 16px}
+summary{cursor:pointer}details p{margin:8px 0;color:var(--dim)}
+code{color:var(--ice);overflow-wrap:anywhere}
+footer{text-align:center;margin:25px 0;color:var(--dim);font-size:12px}
+@media(max-width:690px){
+main{padding:14px 10px}header{gap:16px}.stats{grid-template-columns:1fr 1fr}.stat:first-child{grid-column:1/-1}
+.stat,.pad,section>.bar{padding:12px}#plot{--left:86px}.label{font-size:12px;padding:10px 6px}.key{padding-left:12px}
+button,select{padding:8px 10px}.controls{gap:6px}.tag{font-size:10px;letter-spacing:.9px}th,td{padding:7px 9px}#inspect{gap:8px;padding:12px}.page{padding:10px}
+}
+</style>
+<main>
+<header>
+<div class="row">
+<svg class="cat" viewBox="0 0 52 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M7 19V4l12 9h14L45 4v15q8 21-19 21T7 19Z"/><path d="M16 21v6m20-6v6m-13 2 3 3 3-3M1 25l10 2M1 32l10-1m30-4 10-2m-10 6 10 1"/></svg>
+<div><h1>Blood Trail<span class="mint">_</span></h1><div class="tag">purrf · Scheduler traces</div></div></div>
+<div class="controls"><button id="demo">Demo</button><button id="clockDemo">Clock demo</button><button id="paste" aria-controls="input" aria-expanded="false">Paste</button><button class="primary" id="open">Open trace ↑</button></div>
+<input type="file" id="file" hidden>
+</header>
+<div class="pad panel" id="input" hidden><label for="text">JSON Lines or RV64 serial output with @clock:mtime:Hz</label><textarea rows="5" id="text" placeholder='{"t_ns":0,"pid":1,"event":"enqueue"}'></textarea>
+<div class="controls"><button class="primary" id="load">View trace</button><button id="close">Close</button></div></div>
+<div id="notice" role="alert"></div>
+<div class="bar"><b id="source"></b><small id="meta"></small></div>
+<div id="loss" class="pad panel" role="status" hidden></div>
+<div class="stats panel" id="summary"></div>
+<div class="row pad panel">
+<button id="probe">Run resume probe</button>
+<div id="probeResult" role="status" tabindex="0"></div>
+</div>
+<section>
+<div class="bar"><h2 id="timelineTitle">Timeline</h2><div class="controls"><label for="zoom">Zoom <input id="zoom" type="range" min="1" max="32" value="1"></label><output id="factor" for="zoom">1×</output><button id="fit">Fit</button></div></div>
+<div id="clockSummary" hidden></div>
+<div id="clockKey" class="key" hidden><span><i class="sw sleeping"></i>Sleep → wake</span><span><i class="sw idling"></i>Idle → interrupt</span><span class="sleep">☾ Sleep</span><span class="wake">↑ Wake</span><span class="idle">○ Idle</span><span class="interrupt">↯ Interrupt</span></div>
+<div class="key"><span><i class="sw wait"></i>Wait → resume</span><span><i class="sw running"></i>Running</span><span><i class="sw lost"></i>Wait → cancel</span><span class="cancel">× Cancel</span><span class="fault">! Fault</span><span class="done">✓ Done</span></div>
+<div id="scroll" tabindex="0" aria-label="Timeline by PID, scroll to pan"><div id="plot"></div></div>
+<div id="inspect"><button id="prev" aria-label="Previous event">‹</button><button id="next" aria-label="Next event">›</button><div id="info" aria-live="polite"></div></div>
+</section>
+<section>
+<div class="bar"><h2>Event log</h2><label>Show <select id="filter" aria-label="Filter event log by PID"></select></label></div>
+<div class="table"><table aria-label="Trace events, in input order"><thead><tr><th scope="col">Event #</th><th scope="col">Elapsed</th><th scope="col">PID</th><th scope="col">Action</th><th scope="col">Interval ending here</th><th scope="col">Enqueue source</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="page"><button id="back">← Earlier</button><small id="range"></small><button id="forward">Later →</button></div>
+</section>
+<details><summary>Trace format &amp; accounting</summary>
+<p>Paste JSON Lines or open a local file. Nothing leaves this page. Each row needs a nonnegative integer <code>pid</code>, a nondecreasing integer timestamp in nanoseconds (<code>t_ns</code> or <code>ns</code>) and an <code>event</code>. Equal timestamps keep input order.</p>
+<p>Enqueue source: <code>recipe</code> means the trace attributes that queue entry to the recipe. Missing means unknown, even on a later turn of the same PID. In JSON Lines, only enqueue rows may carry <code>"enqueue_source":"recipe"</code>. In serial, a single optional <code>@enqueue:recipe</code> line immediately after the clock header labels every enqueue. It is not an event.</p>
+<p>RV64 serial: optional transcript, then <code>@clock:mtime:Hz</code> and <code>@kind:pid:ticks</code> lines, each ending in LF. The frequency must give whole nanoseconds per tick (10 MHz → 100 ns). Tags 0–9: enqueue, resume, cancel, yield, fault, done, sleep, wake, interrupt, idle. Unlabelled guest cycles are not time. PID 0 is the hart: idle records wait entry, interrupt records the wake from that wait (the timer, or a key during <code>sys4</code>). No idle is inferred between events.</p>
+<p>If the guest drops events, the first 256 records are followed by a final <code>@dropped:N</code> line (positive decimal uint64, LF). The count saturates at the uint64 maximum and has no timestamp. Replay, intervals and totals cover only the captured prefix.</p>
+<p>After a yield, <code>sleep → wake → enqueue</code> records a nap. Only enqueue starts the runnable stopwatch. Sleep sums across PIDs, so it can overlap hart idle. Wasm checks scheduler events only; the four clock tags are outside the probe ABI.</p>
+<p><code>enqueue → resume → yield → enqueue</code> repeats until <code>done</code> or <code>fault</code> while running, or <code>cancel</code> while queued. A trace can end with work still outstanding.</p>
+<p>Each enqueue is resumed, cancelled in the queue, or still queued. Wait totals count only queues that reached resume. Cancelled waits are shown separately. Overlapping waits add up across PIDs. Open intervals are not included in totals.</p>
+<p>Limits: 5 MiB, 20,000 records, 512 lanes (including the hart if present). Use integer strings for precision above the browser’s safe integer range.</p></details>
+<footer> /ᐠ｡ꞈ｡ᐟ&#92; &nbsp; Local only · no telemetry</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), make=(tag,text,cls)=>{
+ const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el
+};
+const fixture=`{"event": "enqueue", "pid": 1, "t_ns": 6849707021835006}
+{"event": "enqueue", "pid": 2, "t_ns": 6849707021975960}
+{"event": "enqueue", "pid": 3, "t_ns": 6849707022114437}
+{"event": "enqueue", "pid": 4, "t_ns": 6849707022255521}
+{"event": "cancel", "pid": 4, "t_ns": 6849707022308256}
+{"event": "resume", "pid": 1, "t_ns": 6849707022845385}
+{"event": "yield", "pid": 1, "t_ns": 6849707022894083}
+{"event": "enqueue", "pid": 1, "t_ns": 6849707022937713}
+{"event": "resume", "pid": 2, "t_ns": 6849707023044482}
+{"event": "yield", "pid": 2, "t_ns": 6849707023093974}
+{"event": "enqueue", "pid": 2, "t_ns": 6849707023137705}
+{"event": "resume", "pid": 3, "t_ns": 6849707023241665}
+{"event": "fault", "pid": 3, "t_ns": 6849707023258476}
+{"event": "resume", "pid": 1, "t_ns": 6849707023455836}
+{"event": "yield", "pid": 1, "t_ns": 6849707023503452}
+{"event": "enqueue", "pid": 1, "t_ns": 6849707023545660}
+{"event": "resume", "pid": 2, "t_ns": 6849707023647612}
+{"event": "yield", "pid": 2, "t_ns": 6849707023694596}
+{"event": "enqueue", "pid": 2, "t_ns": 6849707023736447}
+{"event": "resume", "pid": 1, "t_ns": 6849707023838890}
+{"event": "yield", "pid": 1, "t_ns": 6849707023885521}
+{"event": "enqueue", "pid": 1, "t_ns": 6849707023927459}
+{"event": "resume", "pid": 2, "t_ns": 6849707024039520}
+{"event": "done", "pid": 2, "t_ns": 6849707024070721}
+{"event": "resume", "pid": 1, "t_ns": 6849707024226759}
+{"event": "done", "pid": 1, "t_ns": 6849707024257713}`;
+// RV64 kitchen · serial capture, transcript omitted.
+const clockFixture=`@clock:mtime:10000000
+@0:1:16127
+@0:2:16615
+@0:3:16685
+@0:4:16716
+@1:1:19051
+@3:1:19507
+@6:1:20006
+@1:2:20370
+@3:2:20383
+@6:2:20401
+@1:3:20465
+@3:3:20474
+@6:3:20489
+@1:4:20566
+@3:4:21782
+@0:4:21798
+@1:4:21884
+@5:4:22006
+@9:0:22633
+@8:0:1019567
+@7:2:1020192
+@0:2:1020200
+@1:2:1020273
+@5:2:1020882
+@9:0:1020988
+@8:0:2018757
+@7:3:2018878
+@0:3:2018885
+@1:3:2018932
+@5:3:2019102
+@9:0:2019260
+@8:0:3018657
+@7:1:3018832
+@0:1:3018839
+@1:1:3018871
+@5:1:3019066
+`;
+const maxU64=0xffffffffffffffffn, max=5*1024*1024, pageSize=40;
+const tags=['enqueue','resume','cancel','yield','fault','done','sleep','wake','interrupt','idle'];
+const kinds=Object.fromEntries(tags.slice(0,6).map((tag,i)=>[tag,BigInt(i)])); // llvm/replay.c
+const pins={done:'✓',cancel:'×',fault:'!',sleep:'☾',wake:'↑',idle:'○',interrupt:'↯'};
+const mtimeHeader=/^@clock:mtime:([1-9][0-9]{0,9})$/;
+const frame=/^@([0-9]):(0|[1-9][0-9]{0,19}):(0|[1-9][0-9]{0,19})$/;
+function serialEvent(row,fail,clock){
+ const match=frame.exec(row);
+ if(!match)fail('Expected @kind:pid:ticks with unsigned decimal fields.');
+ const [,kind,pid,counter]=match,ticks=BigInt(counter),action=tags[kind];
+ if(BigInt(pid)>maxU64||ticks>maxU64)fail('PID or ticks exceeds uint64.');
+ if((pid==='0')!==(action==='idle'||action==='interrupt'))fail('Only idle and interrupt use hart PID 0.');
+ return {pid,action,ticks,t:ticks*clock.ns};
+}
+function jsonEvent(row,fail){
+ let item;
+ try{item=JSON.parse(row,(k,v,c)=>typeof v==='number'&&!Number.isSafeInteger(v)&&c?.source ? c.source:v)}catch{fail('Expected a JSON object.')}
+ if(!item||typeof item!=='object'||Array.isArray(item))fail('Expected a JSON object.');
+ function integer(k){
+  const v=item[k];
+  if(!(typeof v==='string'&&/^[0-9]{1,20}$/.test(v)||Number.isSafeInteger(v)&&v>=0))fail('Expected a nonnegative integer for '+k+'.');
+  return BigInt(v);
+ }
+ const pid=String(integer('pid')),t=integer(Object.hasOwn(item,'t_ns')?'t_ns':'ns'),action=item.event;
+ if(Object.hasOwn(item,'ns')&&integer('ns')!==t)fail('Conflicting timestamps.');
+ if(typeof action!=='string'||!Object.hasOwn(kinds,action))fail('Unknown scheduler event.');
+ const e={pid,t,action};
+ if(Object.hasOwn(item,'enqueue_source')){
+  if(action!=='enqueue'||item.enqueue_source!=='recipe')fail('Expected enqueue_source "recipe" on an enqueue event only.');
+  e.enqueueSource='recipe';
+ }
+ return e;
+}
+function parse(raw){
+ if(raw.length>max||new Blob([raw]).size>max)throw Error('Maximum file size: 5 MiB.');
+ const rows=raw.split('\n'), header=rows.findIndex(row=>row.startsWith('@clock:'));
+ let clock=null, dropped=0n, firstFrame=header+1;
+ if(header>=0){
+  const match=mtimeHeader.exec(rows[header]);
+  if(!match)throw Error('Expected @clock:mtime:Hz with a positive decimal frequency.');
+  const hz=BigInt(match[1]);
+  if(1000000000n%hz!==0n)throw Error('Unsupported clock: each tick must equal a whole number of ns.');
+  clock={hz,ns:1000000000n/hz};
+  if(rows.pop()!=='')throw Error('Incomplete serial trace: missing final LF.');
+  if(rows[firstFrame]==='@enqueue:recipe'){
+   clock.enqueueSource='recipe';
+   firstFrame++;
+  }
+  const footer=rows.findIndex((row,i)=>i>header&&row.startsWith('@dropped:'));
+  if(footer>=0){
+   if(footer!==rows.length-1||footer!==firstFrame+256)throw Error('Expected one final @dropped count after 256 events.');
+   const count=/^@dropped:([1-9][0-9]{0,19})$/.exec(rows.pop());
+   if(!count||BigInt(count[1])>maxU64)throw Error('Expected a positive uint64 dropped count.');
+   dropped=BigInt(count[1]);
+  }
+ }
+ const events=[], lanes=new Map(), counts=Object.fromEntries(tags.map(tag=>[tag,0]));
+ const totals={wait:0n,lost:0n,running:0n,sleeping:0n,idling:0n};
+ const valid={enqueue:['new','yield','cancel','wake'],resume:['enqueue'],cancel:['enqueue'],yield:['resume'],done:['resume'],fault:['resume'],
+  sleep:['yield'],wake:['sleep'],idle:['new','interrupt'],interrupt:['new','idle','interrupt']};
+ let last=0n, running=0;
+ for(let line=firstFrame+1;line<=rows.length;line++){
+  const row=rows[line-1];
+  if(!clock&&!row.trim())continue;
+  const fail=msg=>{throw Error('Line '+line+': '+msg)};
+  if(events.length===20000)fail('Limit of 20,000 events.');
+  if(clock&&row.startsWith('@enqueue'))fail('Only one @enqueue:recipe line is allowed, immediately after @clock.');
+  const e=clock?serialEvent(row,fail,clock):jsonEvent(row,fail);
+  const {pid,t,action}=e;
+  if(action==='enqueue')e.enqueueSource=clock?.enqueueSource??e.enqueueSource??'unknown';
+  if(t<last)fail('Time goes backwards.');
+  last=t;
+  const lane=lanes.get(pid)||{pid,state:'new',parts:[],marks:[],start:t};
+  if(!valid[action].includes(lane.state))fail('PID '+pid+' cannot '+action+' from '+lane.state+'.');
+  if(clock){
+   // A single hart cannot enter idle inside a resume or run task events before interrupt.
+   if(action==='idle'&&running)fail('Cannot idle while a task is running.');
+   if(pid!=='0'&&lanes.get('0')?.state==='idle')fail('Task event while the hart is idle.');
+   if(action==='resume')running++;
+   if(lane.state==='resume')running--;
+  }
+  // A wait or cancellation inherits only its own queue entry, never a previous turn.
+  if(lane.state==='enqueue')e.enqueueSource=events[lane.index].enqueueSource;
+  e.i=events.length;
+  const kind=lane.state==='resume'?'running':lane.state==='sleep'?'sleeping':lane.state==='idle'?'idling':
+   action==='resume'?'wait':action==='cancel'?'lost':null;
+  if(kind){
+   e.kind=kind;e.dt=t-lane.start;
+   lane.parts.push({kind,from:lane.start,to:t,i:e.i});
+   totals[kind]+=e.dt;
+  }
+  if(Object.hasOwn(pins,action))lane.marks.push(e);
+  counts[action]++;events.push(e);lane.state=action;lane.start=t;lane.index=e.i;lanes.set(pid,lane);
+  if(lanes.size>512)fail('Limit of 512 lanes (including the hart if present).');
+ }
+ if(!events.length)throw Error('No events. Choose a trace or paste event lines.');
+ let queued=0;
+ for(const lane of lanes.values()){
+  if(lane.state==='enqueue')queued++;
+  const kind=({enqueue:'wait',resume:'running',sleep:'sleeping',idle:'idling'})[lane.state];
+  if(kind)lane.parts.push({kind,from:lane.start,to:last,i:lane.index,open:true});
+ }
+ if(counts.enqueue!==counts.resume+counts.cancel+queued)throw Error('Queue counts do not balance.');
+ return {events,lanes,counts,totals,queued,clock,dropped,first:events[0].t,last,span:last-events[0].t};
+}
+const duration=n=>{
+ for(const [base,s] of [[1000000000n,'s'],[1000000n,'ms'],[1000n,'µs']])if(n>=base)return +(Number(n)/Number(base)).toFixed(3)+' '+s;
+ return n+' ns'
+};
+const types={wait:'Runnable wait',lost:'Cancelled wait',running:'Running',sleeping:'Sleeping',idling:'Hart idle'};
+let trace,active,subset,page,version=0;
+// Fixed resume.wasm from lacuna/meowlang #3, 8ee4941b (Blood 0.0.29).
+// ./meow llvm probes/resume.meow > resume.ll
+// clang --target=wasm32 -O2 -nostdlib -Wl,--no-entry,--export=purrf_probe,--strip-all resume.ll -o resume.wasm
+// Embedded SHA-256: a2e6a877eff98a89c34d4999780a4a1e6c3e0328b9d0fb54cca6c19719cffa0b
+const resumeWasm='AGFzbQEAAAABCQFgBH9+fn4BfwMCAQAFAwEAAQYIAX8BQYCABAsHGAIGbWVtb3J5AgALcHVycmZfcHJvYmUAAAoRAQ8AIAFCAVFBfyABQgZUGws=';
+const run=$('probe'),result=$('probeResult');
+function report(message,cls='dim'){
+ result.className=cls;result.textContent=(trace.dropped?'Captured prefix only · ':'')+message;result.scrollTop=0
+}
+run.onclick=async()=>{
+ const current=trace;
+ run.disabled=true;
+ report('Loading the embedded WebAssembly probe…');
+ try{
+  const bytes=Uint8Array.from(atob(resumeWasm),c=>c.charCodeAt(0));
+  const {instance}=await WebAssembly.instantiate(bytes,{});
+  if(current!==trace)return;
+  const matched=[];let skipped=0;
+  for(const {action,pid,t,i} of current.events){
+   if(!Object.hasOwn(kinds,action)){skipped++;continue}
+   const id=BigInt(pid);
+   if(id>0x7fffffffffffffffn||t>maxU64){
+    report('Event #'+(i+1)+' exceeds the probe’s signed PID or unsigned timestamp range (64 bits).','cancel');return
+   }
+   const hit=instance.exports.purrf_probe(0,kinds[action],id,t);
+   if(hit!==Number(action==='resume')){
+    report('WebAssembly and JavaScript disagree at event #'+(i+1)+'.','fault');return
+   }
+   if(hit)matched.push(pid)
+  }
+  if(skipped===current.events.length){report('No scheduler events to replay.');return}
+  report((skipped?skipped+' clock events skipped · ':'')+matched.length+' resumes · matches JavaScript ✓'+(matched.length?' · PID order: '+matched.join(' → '):''),'mint')
+ }catch{
+  if(current===trace)report('WebAssembly unavailable or probe failed. You can still explore the trace.','cancel')
+ }finally{
+  if(current===trace)run.disabled=false
+ }
+};
+function originLabel(e){return e.enqueueSource?' · Enqueue source: '+e.enqueueSource:''}
+function labelFor(pid){return trace.clock&&pid==='0'?'Hart 0':'PID '+pid}
+function show(raw,name,ref=false){
+ let next;
+ try{next=parse(raw)}catch(e){$('notice').textContent=e.message+' Previous view unchanged.';return}
+ trace=next;trace.ref=ref;$('notice').textContent='';paste(false);$('text').value='';
+ run.disabled=false;
+ report(trace.clock?'Replay scheduler events only. This WebAssembly probe skips sleep, wake, idle and interrupt.':'Replay the full trace through WebAssembly and compare each event with JavaScript.');
+ const {counts:c,totals,queued,events,lanes,span}=trace;
+ $('source').textContent=name;
+ const loss=$('loss');
+ loss.hidden=!trace.dropped;
+ loss.textContent=trace.dropped?'Incomplete trace · '+(trace.dropped===maxU64?'at least ':'')+trace.dropped+' event'+(trace.dropped===1n?'':'s')+
+  ' dropped. Totals cover only the first '+events.length+' events. Lane states are last known, not final.':'';
+ $('timelineTitle').textContent=trace.dropped?'Timeline · last known states':'Timeline';
+ const hart=trace.clock&&lanes.has('0');
+ $('meta').textContent=events.length+' events · '+(lanes.size-Number(hart))+' PIDs'+(hart?' + hart':'')+' · '+duration(span);
+ $('clockKey').hidden=$('clockSummary').hidden=!trace.clock;
+ if(trace.clock){
+  const wakes=events.filter(e=>e.action==='wake').map(e=>e.pid);
+  $('clockSummary').textContent='mtime '+trace.clock.hz.toLocaleString('en-US')+' Hz · '+trace.clock.ns+' ns/tick · '+duration(totals.sleeping)+' asleep across tasks · '+
+   duration(totals.idling)+' hart idle · '+c.interrupt+' interrupts'+
+   (wakes.length?' · Wake order: '+wakes.slice(0,8).join(' → ')+(wakes.length>8?' …':''):'');
+ }
+ const stats=$('summary');stats.replaceChildren();
+ function stat(title,val,note,cls=''){
+  const box=make('div',null,'stat');
+  box.append(make('span',title,'tag'),make('div',val,'num '+cls),make('small',note));stats.append(box);return box
+ }
+ stat(trace.dropped?'Queue at cutoff':'Queue balance ✓',c.enqueue+' = '+c.resume+' + '+c.cancel+' + '+queued,'Enqueued = resumed + cancelled + queued','mint');
+ const recipes=events.filter(e=>e.action==='enqueue'&&e.enqueueSource==='recipe').length;
+ const waits=stat('Wait before resume',duration(totals.wait),duration(totals.lost)+' before cancellation','blue');
+ if(c.enqueue)waits.append(make('small','Enqueues: '+recipes+' recipe · '+(c.enqueue-recipes)+' unknown'));
+ stat('Running',duration(totals.running),c.done+' done · '+c.fault+' fault · '+c.yield+' yields');
+ $('filter').replaceChildren(new Option(hart?'All lanes':'All PIDs',''));
+ for(const pid of lanes.keys())$('filter').add(new Option(labelFor(pid),pid));
+ $('zoom').value=1;subset=events;active=events.find(e=>e.action==='fault')||events.find(e=>e.action==='wake')||events[0];page=0;
+ $('scroll').scrollTop=0;draw();select(active,true)
+}
+function pos(t){return trace.span?100*Number(t-trace.first)/Number(trace.span):0}
+function draw(){
+ const plot=$('plot'), zoom=Number($('zoom').value);
+ $('factor').textContent=zoom+'×';plot.style.width=(100*zoom)+'%';plot.replaceChildren();
+ const ticks=Math.max(2,Math.floor((plot.clientWidth-140)/112));
+ plot.style.setProperty('--grid',(100/ticks)+'%');
+ const axis=make('div',null,'lane axis'),track=make('div',null,'track');
+ axis.append(make('div','Elapsed','label'),track);plot.append(axis);
+ for(let i=0;i<=ticks;i++){
+  const t=trace.span*BigInt(i)/BigInt(ticks);
+  const a=make('span',duration(t),'scale');a.style.left=100*i/ticks+'%';
+  if(i===0||i===ticks)a.style.transform=i?'translateX(-100%)':'none';track.append(a);
+  if(!trace.span)break;
+ }
+ for(const lane of trace.lanes.values()){
+  const row=make('div',null,'lane'),label=make('div',labelFor(lane.pid),'label'),line=make('div',null,'track');
+  const nick=trace.ref?['','knead','proof','soufflé','vacuum'][lane.pid]:'';
+  label.append(make('small',nick||({enqueue:'queued',resume:'running',yield:'yielded'}[lane.state]||lane.state)));
+  row.append(label,line);plot.append(row);lane.row=row;
+  function mark(el,i,title){
+   el.style.left=pos(el.from??trace.events[i].t)+'%';
+   el.title=labelFor(lane.pid)+' · '+title+originLabel(trace.events[i]);el.setAttribute('aria-label',el.title);
+   el.tabIndex=-1;el.onclick=()=>{if($('filter').value!==lane.pid){$('filter').value='';subset=trace.events}select(trace.events[i])};
+   line.append(el)
+  }
+  for(const p of lane.parts){
+   const el=make('button',null,'seg '+p.kind);el.from=p.from;
+   el.style.width=Math.max(0,pos(p.to)-pos(p.from))+'%';
+   if(p.open){el.style.opacity=.55;el.style.borderRight='2px dashed white'}
+   mark(el,p.i,(p.open?'Open interval':types[p.kind])+' · '+duration(p.to-p.from));
+  }
+  for(const e of lane.marks)mark(make('button',pins[e.action],'pin '+e.action),e.i,e.action);
+  lane.cursor=make('div',null,'cursor');line.append(lane.cursor);
+ }
+ cursor(true)
+}
+function cursor(center){
+ for(const lane of trace.lanes.values()){
+  lane.row.classList.toggle('selected',lane.pid===active.pid);lane.cursor.style.left=pos(active.t)+'%';
+ }
+ const s=$('scroll'),row=trace.lanes.get(active.pid).row;
+ if(center){
+  const bounds=s.getBoundingClientRect(),rect=row.getBoundingClientRect();
+  s.scrollLeft+=trace.lanes.get(active.pid).cursor.getBoundingClientRect().left-bounds.left-s.clientWidth*.55;
+  if(rect.top<bounds.top+34||rect.bottom>bounds.bottom)s.scrollTop+=rect.top-bounds.top-40;
+ }
+}
+function describe(e){return e.kind?types[e.kind]+' · '+duration(e.dt):'—'}
+function select(e,center=false){
+ active=e;const idx=subset.indexOf(e);page=Math.floor(idx/pageSize);
+ $('prev').disabled=idx===0;$('next').disabled=idx===subset.length-1;
+ const raw=trace.clock?'mtime '+e.ticks+' ticks':'raw '+e.t+' ns';
+ $('info').replaceChildren(make('b','#'+(e.i+1)+' · '+labelFor(e.pid)+' / '+e.action,e.action),make('span','+'+(e.t-trace.first)+' ns'+(e.kind?' · '+describe(e)+' ('+e.dt+' ns)':'')+' · '+raw+originLabel(e)));
+ cursor(center);table()
+}
+function table(){
+ const start=pageSize*page,end=Math.min(subset.length,start+pageSize);
+ $('rows').replaceChildren();$('range').textContent=(start+1)+'–'+end+' of '+subset.length;
+ $('back').disabled=!start;$('forward').disabled=end===subset.length;
+ for(const e of subset.slice(start,end)){
+  const tr=make('tr'),td=make('td'),b=make('button','#'+(e.i+1));td.append(b);
+  tr.append(td,make('td',duration(e.t-trace.first)),make('td',e.pid),make('td',e.action,e.action),make('td',describe(e)),make('td',e.enqueueSource??'—'));
+  if(e===active)tr.setAttribute('aria-current','true');
+  tr.onclick=()=>{select(e,true);$('rows').querySelector('[aria-current] button').focus({preventScroll:true})};
+  $('rows').append(tr)
+ }
+}
+function paste(state){$('input').hidden=!state;$('paste').setAttribute('aria-expanded',String(state));if(state)$('text').focus()}
+$('paste').onclick=()=>paste($('input').hidden);$('close').onclick=()=>paste(false);
+$('load').onclick=()=>{version++;show($('text').value,'Pasted trace')};
+$('open').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ const f=$('file').files[0];if(!f)return;
+ const current=++version;$('file').value='';
+ if(f.size>max){$('notice').textContent='Maximum file size: 5 MiB.';return}
+ try{const raw=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());if(version===current)show(raw,f.name)}
+ catch{if(version===current)$('notice').textContent='Could not read that file as UTF-8.'}
+};
+$('filter').onchange=()=>{
+ const pid=$('filter').value;subset=trace.events.filter(e=>!pid||pid===e.pid);select(subset.includes(active)?active:subset[0],true)
+};
+$('prev').onclick=()=>select(subset[subset.indexOf(active)-1],true);
+$('next').onclick=()=>select(subset[subset.indexOf(active)+1],true);
+$('forward').onclick=()=>{page++;table()};$('back').onclick=()=>{page--;table()};
+$('zoom').oninput=draw;$('fit').onclick=()=>{$('zoom').value=1;draw()};
+let timer;window.onresize=()=>{clearTimeout(timer);timer=setTimeout(draw,90)};
+$('demo').onclick=()=>{version++;show(fixture,'Demo · Original Python Julia Child VM · includes tracing overhead',true)};
+$('clockDemo').onclick=()=>{version++;show(clockFixture,'Clock demo · RV64 kitchen capture')};
+$('demo').click();
+</script>
+</html>

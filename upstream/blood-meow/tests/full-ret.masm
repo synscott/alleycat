@@ -1,0 +1,45 @@
+# Like full-yield, but the child returns (Syne, #22 review). Its 0 fits too.
+num 1
+num 5
+fiber
+store 0
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+load 0
+resume
+say
+say
+text "still here"
+say
+ret
+label 1
+ret

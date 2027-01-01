@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<meta name="description" content="Knock a cat off the table. Then decide if she gets another life. A replay of a real run on RISC-V.">
+<title>Crash a cat · Blood Meow</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f6ecec;--dim:#b79a9d;--rim:#43262b;--red:#ff4d5e;--deep:#dc143c;--mint:#7fe3b4;--bg:#120809;--panel:#1c0e11}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#dc143c33,transparent 55%) no-repeat,var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 14px 48px}
+h1{font-size:clamp(28px,8vw,44px);line-height:1.1;letter-spacing:-1px;margin:0 0 8px}
+p{margin:0 0 12px}.dim,small{color:var(--dim)}a{color:#ff9aa5}
+code,pre{font-family:ui-monospace,Consolas,"Liberation Mono",monospace}
+button{font:inherit;color:inherit;background:#2a1519;border:1px solid #5b333a;border-radius:11px;padding:12px 18px;cursor:pointer}
+button:hover{border-color:var(--red)}
+button.big{background:var(--deep);border-color:var(--deep);color:#fff;font-weight:700;font-size:18px}
+:focus-visible{outline:3px solid #ffc57a;outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center;min-height:52px}
+#scene{border:2px solid var(--rim);border-radius:16px;background:var(--panel);margin:16px 0;overflow:hidden}
+svg{display:block;width:100%;height:auto}
+svg text{fill:var(--dim);font:600 11px system-ui,sans-serif;text-anchor:middle}
+.cat{fill:var(--deep)}.eye{fill:none;stroke:var(--bg);stroke-width:2;stroke-linecap:round}
+#worker{transform-box:fill-box;transform-origin:50% 100%;transition:transform .45s cubic-bezier(.5,0,.9,.5),opacity .3s}
+#worker.away{opacity:0;transform:translateY(-18px) scale(.8)}
+#worker.fell{transform:translate(96px,13px) rotate(174deg)}
+#zzz{animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{50%{transform:translateY(-4px);opacity:.5}}
+#worker.rests{transform:translate(74px,98px);transition:none}
+#worker:not(.rests) .curls,#worker.rests .sits,.awake .sleep,.asleep .up{display:none}
+#say{text-align:center;min-height:78px;margin:0 0 10px}#say strong{display:block;font-size:20px}
+#fond{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;list-style:none;padding:0;margin:14px 0;min-height:34px}
+#fond li{border:1px solid #5b333a;border-radius:8px;padding:3px 9px;font-size:14px;background:#241216}
+#end{border:1px solid var(--rim);border-radius:14px;background:var(--panel);padding:16px;margin-top:18px}
+#end h2{margin:0 0 8px;font-size:20px}
+.pick{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0}.pick code{font-size:18px}.now{color:var(--red);font-weight:700}
+pre{max-height:300px;overflow:auto;background:#0c0506;border:1px solid var(--rim);border-radius:10px;padding:12px;font-size:13px}
+details{margin-top:18px}summary{cursor:pointer}
+@media (prefers-reduced-motion:reduce){#worker{transition:none}#zzz{animation:none}}
+</style>
+<main>
+<h1>Crash a cat</h1>
+<p>One cat is in charge, one is working, and one is asleep. When the worker falls off the table, you decide if she gets another life.</p>
+<div id="scene" class="asleep"><svg viewBox="0 0 410 222" role="img" id="picture">
+<defs><path id="sit" d="M14 60V34Q6 26 8 8l11 8h12L42 8q2 18-6 26 14 8 12 26 10 0 10-12 0-8-6-10 14-2 13 12 0 14-17 14H14Z"/><g id="loaf"><path class="cat" d="M4 42q-2-28 30-28h22l5-12 8 9h7l8-8q6 20-2 30-4 9-16 9Z"/><path class="eye" d="M62 24q3 3 6 0M73 24q3 3 6 0"/></g></defs>
+<g transform="translate(22 142)"><use href="#sit" class="cat"/><path class="eye" d="M19 24v3M31 24v3"/><text x="32" y="76">in charge</text></g>
+<g transform="translate(58 96)"><rect x="-15" y="-15" width="30" height="24" rx="6" fill="#2a1519" stroke="#5b333a"/><text y="2" style="fill:var(--ink);font-size:14px">7</text></g>
+<path d="M112 128h96M122 128v72M198 128v72" stroke="#6d444b" stroke-width="6" stroke-linecap="round" fill="none"/>
+<g transform="translate(126 62)"><g id="worker" class="away"><g class="sits"><use href="#sit" class="cat"/><path class="eye" d="M19 24v3M31 24v3"/></g><g class="curls"><use href="#loaf"/><text x="94" y="2">z</text></g></g></g>
+<path d="M10 203h390" stroke="#43262b" stroke-width="2"/>
+<g transform="translate(304 159)"><ellipse cx="42" cy="44" rx="48" ry="9" fill="#3a2026"/><g class="sleep"><use href="#loaf"/><g id="zzz"><text x="88" y="-4" style="font-size:15px">z</text><text x="96" y="-17">z</text></g></g><g class="up" transform="translate(12 -19)"><use href="#sit" class="cat"/><path class="eye" d="M19 24v3M31 24v3"/></g><text x="42" y="59" class="sleep">asleep</text><text x="42" y="59" class="up">awake</text></g>
+</svg></div>
+<div id="say" role="status" aria-live="polite"><strong></strong><span></span></div>
+<div class="row" id="buttons"></div>
+<ol id="fond" aria-label="Crash reports she left"></ol>
+<section id="end" hidden><h2>One word decided that</h2><p>Both runs use the same kernel, the same cats and the same crash. Only the number of retries is different, and it’s written in the recipe, not the kernel:</p>
+<div class="pick"><code data-run="restart">meow MeoW</code><span>nine more tries</span><code data-run="decline">meow meow</code><span>none</span></div><p class="dim" id="late"></p></section>
+<details><summary>The real recording</summary><p class="dim" style="margin-top:10px">This page replays what the machine sent down its serial line, recorded on 64-bit RISC-V in QEMU. The two lines starting <code>@clock</code> and <code>@enqueue</code> say how to read what follows. Each line like <code>@4:1:962</code> is an event: what happened, to which cat, and when, in tenths of a microsecond. <span id="pace"></span></p><pre id="raw" tabindex="0"></pre></details>
+<p class="dim" style="margin-top:22px"><a href="../../">More cats</a> · <a href="https://github.com/butterflyskies/blood-meow/blob/main/tests/nine-lives.masm">Read the recipe</a></p>
+</main>
+<script>
+// Byte for byte the captures beside this page. tests: node tools/lives/test.mjs
+const RUNS = {restart:`909
+-1
+line 103 (drop): pop from empty list
+1
+2
+restart 1
+-1
+line 103 (drop): pop from empty list
+2
+2
+restart 2
+-1
+line 103 (drop): pop from empty list
+3
+2
+restart 3
+-1
+line 103 (drop): pop from empty list
+4
+2
+restart 4
+-1
+line 103 (drop): pop from empty list
+5
+2
+restart 5
+-1
+line 103 (drop): pop from empty list
+6
+2
+restart 6
+-1
+line 103 (drop): pop from empty list
+7
+2
+restart 7
+-1
+line 103 (drop): pop from empty list
+8
+2
+restart 8
+-1
+line 103 (drop): pop from empty list
+9
+2
+restart 9
+0
+done
+7
+line 103 (drop): pop from empty list
+1
+2
+1
+awake 2
+0
+@clock:mtime:10000000
+@enqueue:recipe
+@0:2:924
+@1:2:927
+@3:2:929
+@6:2:932
+@0:1:947
+@1:1:949
+@4:1:962
+@0:1:1005
+@1:1:1006
+@4:1:1020
+@0:1:1063
+@1:1:1064
+@4:1:1078
+@0:1:1121
+@1:1:1122
+@4:1:1135
+@0:1:1179
+@1:1:1180
+@4:1:1194
+@0:1:1237
+@1:1:1238
+@4:1:1252
+@0:1:1295
+@1:1:1296
+@4:1:1310
+@0:1:1353
+@1:1:1355
+@4:1:1368
+@0:1:1412
+@1:1:1413
+@4:1:1427
+@0:1:1470
+@1:1:1471
+@5:1:1477
+@9:0:1502
+@8:0:1000909
+@7:2:1000911
+@0:2:1000913
+@1:2:1000915
+@5:2:1000919
+`,decline:`909
+-1
+line 103 (drop): pop from empty list
+1
+2
+decline 1
+7
+line 103 (drop): pop from empty list
+1
+2
+1
+awake 2
+0
+@clock:mtime:10000000
+@enqueue:recipe
+@0:2:924
+@1:2:927
+@3:2:929
+@6:2:932
+@0:1:947
+@1:1:949
+@4:1:962
+@9:0:1005
+@8:0:1000910
+@7:2:1000912
+@0:2:1000913
+@1:2:1000916
+@5:2:1000920
+`};
+
+// Turns a capture into what happened to the worker, life by life. Throws if it doesn't add up.
+function story(text) {
+  const [said,log] = text.split("@clock:mtime:10000000\n@enqueue:recipe\n"), out = said.trimEnd().split("\n");
+  const events = [...log.matchAll(/^@(\d):(\d):(\d+)$/gm)].map(m=>m.slice(1).map(Number));
+  const epoch = +out.shift(), lives = [];
+  while (out[0] === "-1") {
+    const [,report,generation,slot,decision] = out.splice(0,5), [,choice,fault] = decision.match(/^(restart|decline) (\d+)$/);
+    lives.push({report,generation:+generation,slot:+slot,choice,fault:+fault});
+  }
+  if (out[0] === "0" && out[1] === "done") { out.splice(0,2); lives.push({done:true}); }
+  const [kept,first,generation,slot] = out;
+  const ends = events.filter(([kind,pid])=>pid===1 && (kind===4 || kind===5));
+  if (ends.length !== lives.length || ends.some(([kind],i)=>(kind===5) !== !!lives[i].done)) throw Error("the events and the words disagree");
+  lives.forEach((life,i)=>life.tick = ends[i][2]-epoch);
+  return {lives,kept,first:{report:first,generation:+generation,slot:+slot},late:events.find(([kind])=>kind===7)[2]-epoch-1000000};
+}
+
+if (typeof document !== "undefined") {
+  const $ = id => document.getElementById(id), worker = $("worker"), scene = $("scene");
+  const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const wait = ms => new Promise(r=>setTimeout(r,ms));
+  const say = (big,small="") => { $("say").firstChild.textContent = big; $("say").lastChild.textContent = small; };
+  const buttons = (...list) => $("buttons").replaceChildren(...list.map(([text,onclick,big])=>Object.assign(document.createElement("button"),{textContent:text,onclick,className:big?"big":""})));
+  const micro = tick => (tick/10).toLocaleString("en",{maximumFractionDigits:1})+" µs";
+  const PACE = {restart:"The replay is slowed down a lot: all ten lives took about 55 microseconds.",decline:"The replay is slowed down a lot: she crashed about 5 microseconds in."};
+  // What the picture shows, for anyone who can't see it.
+  const picture = (she,sleeper="asleep") => $("picture").setAttribute("aria-label",`Three cats in a kitchen: one in charge, one ${she}, one ${sleeper}`);
+  const only = policy => { for (const e of document.querySelectorAll("[data-run]")) e.classList.toggle("now",e.dataset.run===policy); $("raw").textContent = RUNS[policy]; $("pace").textContent = PACE[policy]; };
+  async function arrive() { worker.style.transition="none"; worker.setAttribute("class","away"); worker.getBoundingClientRect(); worker.style.transition=""; await wait(60); worker.removeAttribute("class"); picture("at work on a table"); await wait(calm?60:330); }
+  function fall(life) { worker.setAttribute("class","fell"); picture("fallen on the floor"); const li=document.createElement("li"); li.textContent="🍳 "+life.fault; li.title=li.ariaLabel=`Crash ${life.fault}: ${life.report}`; $("fond").append(li); }
+  async function begin() {
+    buttons(); $("end").hidden = true; $("fond").replaceChildren(); scene.className="asleep"; only("restart");
+    say("She’s hard at work","Nobody has fallen off anything yet.");
+    await arrive(); buttons(["Crash a cat",crash,true]);
+  }
+  async function crash() {
+    buttons(); const life = story(RUNS.decline).lives[0]; fall(life);
+    say("She reached for something that wasn’t there",`${life.report}, after ${micro(life.tick)}`);
+    await wait(700); buttons(["Give her another life",()=>play("restart"),true],["Let her rest",()=>play("decline")]);
+    $("buttons").firstChild.focus({preventScroll:true});
+  }
+  async function play(policy) {
+    buttons(); only(policy); const {lives,kept,first,late} = story(RUNS[policy]);
+    for (const [i,life] of lives.entries()) {
+      if (!i) continue;
+      say(`Life ${i+1}`,life.done ? "" : "Here she goes…"); await arrive();
+      if (life.done) { say("Life 10, and she finished her work","Nine falls, and she still got up."); await wait(1500); break; }
+      await wait(Math.max(160,620-70*i)); fall(life); say(`Life ${i+1}: down again`,`${life.report}, after ${micro(life.tick)}`); await wait(Math.max(420,1000-90*i));
+    }
+    if (policy === "decline") { worker.setAttribute("class","rests"); picture("curled up on the floor"); say("She’s allowed to stop","The cat in charge wrote it down and let her rest."); await wait(1700); }
+    say("Meanwhile…","The sleeper’s alarm was set for 100 milliseconds the whole time."); await wait(1700);
+    scene.className="awake"; picture(policy==="decline" ? "curled up on the floor" : "at work on a table","awake"); say("She woke up right on time","Nobody disturbed her.");
+    $("late").textContent = `The sleeper woke ${micro(late)} after her alarm. The cat in charge still had her ${kept}, and could still read the first crash report: “${first.report}”.`;
+    $("end").hidden = false; const other = policy==="restart" ? "decline" : "restart";
+    buttons(["Start again",begin,true],[policy==="restart" ? "What if she rests instead?" : "What if she gets up?",async()=>{ await begin(); await crash(); await play(other); }]);
+  }
+  begin();
+}
+</script>
+</html>

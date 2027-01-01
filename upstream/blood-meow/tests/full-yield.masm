@@ -1,0 +1,46 @@
+# Like full-parent, but the child yields (Syne, #22 review). One word fits, so
+# the resume goes through and the root carries on.
+num 1
+num 5
+fiber
+store 0
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+load 0
+resume
+say
+say
+text "still here"
+say
+ret
+label 1
+yield

@@ -1,0 +1,78 @@
+// The cat inspector reads a program and never runs it. Every jump and call must go forward,
+// as in the first eBPF verifiers, so a cat that comes in can't loop or recurse.
+// Returns why the cat can't come in, or "" if it may.
+fn inspect(p: Program) -> str {
+    for pc in 0..p.code.len() {
+        let op = p.code[pc].op
+        let line = p.code[pc].line
+        if op >= 7 && op <= 9 {
+            // parse() has already refused a label that isn't there.
+            let to = p.labels.get(p.code[pc].arg) ?? 0
+            if to <= pc {
+                let back = p.code[to].line
+                return if op == 9 {
+                    "line $line: calls backwards to line $back, so it might never come home"
+                } else {
+                    "line $line: chases its own tail (jumps back to line $back)"
+                }
+            }
+        }
+        if op >= 27 && op <= 29 { return "line $line: more than one cat in here (${op_name(op)})" }
+        if op > 30 { return "line $line: wants a call it wasn't given at the door (${op_name(op)})" }
+    }
+    ""
+}
+
+// Runs the program once and drops what it prints. sys5 to sys7 only label a trace. With no
+// other sys calls it has no input and no clock, so every run of it is the same run.
+// Returns why it didn't finish, or "".
+fn rehearse(p: Program) -> str needs { std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    for row in p.code {
+        if row.op > 30 && (row.op < 36 || row.op > 38) && row.op != 69 && row.op != 70 && row.op != 71 {
+            return "line ${row.line}: wants a call it wasn't given at the door (${op_name(row.op)})"
+        }
+    }
+    let t = new_trace(p, false)
+    let fault = execute(p, 1000000, mut t)?
+    // A fault can end with words the program chose, so keep only "line N (op)".
+    let end = try { fault.find("): ")? + 1 } catch { NotFound => return fault }
+    "${fault[0..end]}: tripped"
+}
+
+// `inspect` or `rehearse`, by args[0]. 0: every cat passed. 1: at least one was pushed off
+// the table. 2: a file couldn't be read.
+fn inspect_files(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    let rehearsing = args[0] == "rehearse"
+    let status: u8 = 0
+    for i in 1..args.len() {
+        let name = args[i]
+        // read_text() says where the bad byte is, and parse() says which line, so catch them apart.
+        let garbled = ""
+        let src = try { std.sys.Fs.read_text(name)? } catch {
+            std.Malformed { at } => {
+                garbled = "byte offset $at: that isn't UTF-8 text"
+                ""
+            },
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("inspect: can't read $name")
+                return 2
+            },
+        }
+        let why = if !garbled.is_empty() { garbled } else {
+            try {
+                let p = parse(src)?
+                if rehearsing { rehearse(p)? } else { inspect(p) }
+            } catch {
+                std.Malformed { at } => "line $at: that isn't a meow program",
+                _ => ?,
+            }
+        }
+        if why.is_empty() {
+            std.sys.Stdio.write_out(if rehearsing { "$name: 🎭 made it to the end (hosted VM)\n" } else { "$name: 🐈 may come in\n" })?
+        } else {
+            std.sys.Stdio.write_out("$name: 🫳 pushed off the table. $why\n")?
+            status = 1
+        }
+    }
+    status
+}

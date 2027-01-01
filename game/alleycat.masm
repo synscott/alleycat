@@ -1,0 +1,1652 @@
+# ALLEY CAT for MEOW (blood-meow) -- text-mode port of the 1984 IBM PC
+# Alley Cat (Synapse / Bill Williams). Freddy climbs cans, fence and
+# clothesline to open windows, works a cheese room against the broom,
+# then climbs heart platforms to Felicia. Turn-based: one key, one tick.
+# Hosted VM replays stdin; RV64 reads the UART (sys14).
+# Keys: a/d move, w climb / enter window, s drop, q quit.
+# Globals: 0 score 1 lives 2 level 3 mode(0 alley 1 room 2 heart)
+# 4 cat x 5 cat y 6 dog x 7 dog dir 8 tick 9 rng 10 obj active
+# 11 obj x 12 obj y 13 felicia window(-1 none) 14 mice caught
+# 15 room ticks 16 broom x 17 footprint x 18 footprint age
+# 19 mouse x 20 patrol1 x 21 patrol1 dir 22 patrol2 x 23 patrol2 dir
+# 24 gameover
+
+num 0
+save 0
+num 3
+save 1
+num 1
+save 2
+num 0
+save 3
+num 10
+save 4
+num 9
+save 5
+num 0
+save 6
+num 1
+save 7
+num 0
+save 8
+num 12345
+save 9
+num 0
+save 10
+num 0
+save 11
+num 0
+save 12
+num 0
+num 1
+sub
+save 13
+num 0
+save 14
+num 0
+save 15
+num 0
+save 16
+num 0
+num 1
+sub
+save 17
+num 0
+save 18
+num 0
+num 1
+sub
+save 19
+num 4
+save 20
+num 1
+save 21
+num 12
+save 22
+num 0
+num 1
+sub
+save 23
+num 0
+save 24
+
+text "ALLEY CAT -- Freddy wants Felicia. a/d move, w climb, s drop, q quit."
+say
+text "Climb cans (C), fence (#), line (-) to an open window (W)."
+say
+text "Catch 4 mice in the cheese room. Then find Felicia (F)."
+say
+
+label main_loop
+call draw
+sys14
+store 0
+load 0
+save 25
+load 0
+num 0
+num 1
+sub
+eq
+num 1
+sub
+unless quit_game
+load 0
+num 113
+eq
+unless not_quit
+jump quit_game
+label not_quit
+global 3
+num 0
+eq
+unless mode_room
+call alley_move
+jump after_move
+label mode_room
+global 3
+num 1
+eq
+unless mode_heart
+call room_move
+jump after_move
+label mode_heart
+call heart_move
+label after_move
+global 24
+unless tick_inc
+jump game_over
+label tick_inc
+global 8
+num 1
+add
+save 8
+jump main_loop
+label game_over
+text "GAME OVER"
+say
+ret
+label quit_game
+text "bye"
+say
+ret
+
+# mod_n: n d -> n mod d
+label mod_n
+store 1
+store 0
+label mod_n_loop
+load 0
+load 1
+lt
+unless mod_n_sub
+load 0
+ret
+label mod_n_sub
+load 0
+load 1
+sub
+store 0
+jump mod_n_loop
+
+# rand_n: n -> 0..n-1, advances rng (rng = rng*33 + 7)
+label rand_n
+store 0
+global 9
+dup
+add
+dup
+add
+dup
+add
+dup
+add
+dup
+add
+global 9
+add
+num 7
+add
+label rand_bound
+dup
+num 100
+lt
+unless rand_bound_sub
+dup
+save 9
+load 0
+call mod_n
+ret
+label rand_bound_sub
+num 100
+sub
+jump rand_bound
+
+# win_x: window index -> x (2, 9, 16)
+label win_x
+store 0
+load 0
+num 0
+eq
+unless win_x_1
+num 2
+ret
+label win_x_1
+load 0
+num 1
+eq
+unless win_x_2
+num 9
+ret
+label win_x_2
+num 16
+ret
+
+# win_open: window index -> 1 if open this tick
+label win_open
+store 0
+global 8
+load 0
+dup
+add
+add
+num 6
+call mod_n
+num 3
+lt
+ret
+
+# standable: y x mode -> 1 if a cat can stand there
+label standable
+store 2
+store 1
+store 0
+load 2
+num 0
+eq
+unless stand_room
+load 0
+load 1
+call stand_alley
+ret
+label stand_room
+load 2
+num 1
+eq
+unless stand_heart_dispatch
+load 0
+num 9
+eq
+ret
+label stand_heart_dispatch
+load 0
+load 1
+call stand_heart
+ret
+
+# stand_alley: y x -> 1/0
+label stand_alley
+store 1
+store 0
+load 0
+num 9
+eq
+unless sa_7
+num 1
+ret
+label sa_7
+load 0
+num 7
+eq
+unless sa_5
+load 1
+num 3
+eq
+load 1
+num 11
+eq
+add
+ret
+label sa_5
+load 0
+num 5
+eq
+unless sa_3
+load 1
+num 4
+lt
+num 15
+load 1
+lt
+add
+num 1
+sub
+ret
+label sa_3
+load 0
+num 3
+eq
+unless sa_1
+load 1
+num 6
+lt
+num 13
+load 1
+lt
+add
+num 1
+sub
+ret
+label sa_1
+load 0
+num 1
+eq
+unless sa_no
+load 1
+num 2
+eq
+load 1
+num 9
+eq
+load 1
+num 16
+eq
+add
+add
+ret
+label sa_no
+num 0
+ret
+
+# stand_heart: y x -> 1/0
+label stand_heart
+store 1
+store 0
+load 0
+num 9
+eq
+unless sh_6
+num 1
+ret
+label sh_6
+load 0
+num 6
+eq
+unless sh_3
+load 1
+num 2
+lt
+num 17
+load 1
+lt
+add
+num 1
+sub
+load 1
+num 9
+eq
+load 1
+num 10
+eq
+add
+sub
+ret
+label sh_3
+load 0
+num 3
+eq
+unless sh_1
+load 1
+num 5
+lt
+num 14
+load 1
+lt
+add
+num 1
+sub
+load 1
+num 9
+eq
+load 1
+num 10
+eq
+add
+sub
+ret
+label sh_1
+load 0
+num 1
+eq
+unless sh_no
+load 1
+num 9
+eq
+load 1
+num 10
+eq
+add
+ret
+label sh_no
+num 0
+ret
+
+# gravity: y x mode -> y after falling
+label gravity
+store 2
+store 1
+store 0
+label grav_loop
+load 0
+load 1
+load 2
+call standable
+unless grav_fall
+load 0
+ret
+label grav_fall
+load 0
+num 9
+eq
+unless grav_down
+load 0
+ret
+label grav_down
+load 0
+num 1
+add
+store 0
+jump grav_loop
+
+# draw: header + 11 rows of 20 cells
+label draw
+text "score "
+show
+global 0
+show
+text " lives "
+show
+global 1
+show
+text " level "
+show
+global 2
+show
+text ""
+say
+num 0
+store 0
+label draw_row
+load 0
+num 11
+lt
+unless draw_done
+global 3
+num 1
+eq
+unless draw_row_alley
+load 0
+num 9
+eq
+num 1
+sub
+unless draw_col_setup
+jump draw_spaces
+label draw_row_alley
+global 3
+num 0
+eq
+unless draw_row_heart
+load 0
+num 2
+eq
+load 0
+num 4
+eq
+load 0
+num 6
+eq
+load 0
+num 8
+eq
+add
+add
+add
+unless draw_col_setup
+jump draw_spaces
+label draw_row_heart
+load 0
+num 1
+eq
+load 0
+num 3
+eq
+load 0
+num 6
+eq
+load 0
+num 9
+eq
+add
+add
+add
+num 1
+sub
+unless draw_col_setup
+label draw_spaces
+num 20
+store 1
+label draw_spaces_loop
+load 1
+unless draw_spaces_done
+num 32
+emit
+load 1
+num 1
+sub
+store 1
+jump draw_spaces_loop
+label draw_spaces_done
+num 10
+emit
+load 0
+num 1
+add
+store 0
+jump draw_row
+label draw_col_setup
+num 20
+store 1
+label draw_col
+load 1
+unless draw_nl
+load 0
+global 5
+eq
+unless draw_cell
+num 20
+load 1
+sub
+global 4
+eq
+unless draw_cell
+num 64
+emit
+jump draw_next
+label draw_cell
+global 3
+num 0
+eq
+unless draw_cell_1
+load 0
+num 20
+load 1
+sub
+call cell_alley
+emit
+jump draw_next
+label draw_cell_1
+global 3
+num 1
+eq
+unless draw_cell_2
+load 0
+num 20
+load 1
+sub
+call cell_room
+emit
+jump draw_next
+label draw_cell_2
+load 0
+num 20
+load 1
+sub
+call cell_heart
+emit
+label draw_next
+load 1
+num 1
+sub
+store 1
+jump draw_col
+label draw_nl
+num 10
+emit
+load 0
+num 1
+add
+store 0
+jump draw_row
+label draw_done
+ret
+
+# cell_alley: y x -> byte (locals 0=y 1=x)
+label cell_alley
+store 1
+store 0
+load 0
+num 9
+eq
+unless ca_not_ground
+load 1
+global 6
+eq
+unless ca_obj
+num 68
+ret
+label ca_obj
+global 10
+unless ca_ground
+load 0
+global 12
+eq
+load 1
+global 11
+eq
+add
+num 2
+eq
+unless ca_ground
+num 33
+ret
+label ca_ground
+num 61
+ret
+label ca_not_ground
+load 0
+num 0
+eq
+unless ca_plat
+load 1
+num 2
+eq
+load 1
+num 9
+eq
+load 1
+num 16
+eq
+add
+add
+unless ca_plat
+load 1
+num 2
+eq
+unless ca_idx1
+num 0
+store 2
+jump ca_idx_done
+label ca_idx1
+load 1
+num 9
+eq
+unless ca_idx2
+num 1
+store 2
+jump ca_idx_done
+label ca_idx2
+num 2
+store 2
+label ca_idx_done
+load 2
+global 13
+eq
+unless ca_check_open
+num 70
+ret
+label ca_check_open
+load 2
+call win_open
+unless ca_w
+num 87
+ret
+label ca_w
+num 119
+ret
+label ca_plat
+load 0
+num 9
+eq
+unless ca_7
+num 61
+ret
+label ca_7
+load 0
+num 7
+eq
+unless ca_5
+load 1
+num 3
+eq
+load 1
+num 11
+eq
+add
+unless ca_5
+num 67
+ret
+label ca_5
+load 0
+num 5
+eq
+unless ca_3
+load 1
+num 4
+lt
+num 15
+load 1
+lt
+add
+num 1
+sub
+unless ca_3
+num 35
+ret
+label ca_3
+load 0
+num 3
+eq
+unless ca_1
+load 1
+num 6
+lt
+num 13
+load 1
+lt
+add
+num 1
+sub
+unless ca_1
+num 45
+ret
+label ca_1
+load 0
+num 1
+eq
+unless ca_space
+load 1
+num 2
+eq
+load 1
+num 9
+eq
+load 1
+num 16
+eq
+add
+add
+unless ca_space
+num 124
+ret
+label ca_space
+num 32
+ret
+
+# cell_room: y x -> byte (locals 0=y 1=x)
+label cell_room
+store 1
+store 0
+load 0
+num 9
+eq
+num 1
+sub
+unless cr_ground
+num 32
+ret
+label cr_ground
+load 1
+global 19
+eq
+unless cr_broom
+num 109
+ret
+label cr_broom
+load 1
+global 16
+eq
+unless cr_foot
+num 42
+ret
+label cr_foot
+global 18
+load 1
+global 17
+eq
+add
+num 2
+eq
+unless cr_hole
+num 46
+ret
+label cr_hole
+load 1
+num 3
+eq
+load 1
+num 7
+eq
+load 1
+num 11
+eq
+load 1
+num 15
+eq
+load 1
+num 19
+eq
+add
+add
+add
+add
+unless cr_ground2
+num 111
+ret
+label cr_ground2
+num 61
+ret
+
+# cell_heart: y x -> byte (locals 0=y 1=x)
+label cell_heart
+store 1
+store 0
+load 0
+num 1
+eq
+unless ch_p1
+load 1
+num 9
+eq
+load 1
+num 10
+eq
+add
+unless ch_p1
+num 70
+ret
+label ch_p1
+load 0
+num 6
+eq
+load 1
+global 20
+eq
+add
+num 2
+eq
+unless ch_p2
+num 99
+ret
+label ch_p2
+load 0
+num 3
+eq
+load 1
+global 22
+eq
+add
+num 2
+eq
+unless ch_plat
+num 99
+ret
+label ch_plat
+load 0
+num 9
+eq
+unless ch_6
+num 61
+ret
+label ch_6
+load 0
+num 6
+eq
+unless ch_3
+load 1
+num 2
+lt
+num 17
+load 1
+lt
+add
+num 1
+sub
+load 1
+num 9
+eq
+load 1
+num 10
+eq
+add
+sub
+unless ch_3
+num 72
+ret
+label ch_3
+load 0
+num 3
+eq
+unless ch_space
+load 1
+num 5
+lt
+num 14
+load 1
+lt
+add
+num 1
+sub
+load 1
+num 9
+eq
+load 1
+num 10
+eq
+add
+sub
+unless ch_space
+num 72
+ret
+label ch_space
+num 32
+ret
+
+# lose_life: lives--, respawn in alley, or game over
+label lose_life
+global 1
+num 1
+sub
+save 1
+global 1
+unless lose_dead
+num 10
+save 4
+num 9
+save 5
+num 0
+save 6
+num 1
+save 7
+num 0
+save 10
+num 0
+save 3
+ret
+label lose_dead
+num 1
+save 24
+ret
+
+# alley_move: read key in local 0 (main loop stored it there? no: use global 25)
+# main loop passes key via global 25. Set that in main loop patch below.
+label alley_move
+global 25
+num 97
+eq
+unless am_d
+global 4
+num 0
+eq
+num 1
+sub
+unless am_left_done
+global 4
+num 1
+sub
+save 4
+label am_left_done
+global 5
+global 4
+num 0
+call gravity
+save 5
+jump am_tick
+label am_d
+global 25
+num 100
+eq
+unless am_w
+global 4
+num 19
+eq
+num 1
+sub
+unless am_right_done
+global 4
+num 1
+add
+save 4
+label am_right_done
+global 5
+global 4
+num 0
+call gravity
+save 5
+jump am_tick
+label am_w
+global 25
+num 119
+eq
+unless am_s
+global 5
+num 1
+eq
+num 1
+sub
+unless am_climb
+global 5
+num 2
+sub
+global 4
+num 0
+call standable
+unless am_climb_done
+global 5
+num 2
+sub
+save 5
+label am_climb_done
+jump am_tick
+label am_climb
+global 5
+num 1
+eq
+unless am_tick
+global 4
+num 2
+eq
+unless am_win1
+num 0
+jump am_win_idx
+label am_win1
+global 4
+num 9
+eq
+unless am_win2
+num 1
+jump am_win_idx
+label am_win2
+num 2
+label am_win_idx
+store 0
+load 0
+call win_open
+unless am_tick
+load 0
+global 13
+eq
+unless am_room
+num 2
+save 3
+num 4
+save 20
+num 1
+save 21
+num 12
+save 22
+num 0
+num 1
+sub
+save 23
+num 10
+save 4
+num 9
+save 5
+jump am_tick
+label am_room
+num 1
+save 3
+num 0
+save 14
+num 0
+save 15
+num 0
+save 16
+num 0
+num 1
+sub
+save 17
+num 0
+save 18
+num 0
+num 1
+sub
+save 19
+num 10
+save 4
+num 9
+save 5
+jump am_tick
+label am_s
+global 25
+num 115
+eq
+unless am_tick
+global 5
+num 1
+add
+global 4
+num 0
+call gravity
+save 5
+label am_tick
+global 6
+global 7
+add
+save 6
+global 6
+num 0
+eq
+num 1
+sub
+unless am_dog_r
+num 1
+save 7
+jump am_dog_done
+label am_dog_r
+global 6
+num 19
+eq
+num 1
+sub
+unless am_dog_done
+num 0
+num 1
+sub
+save 7
+label am_dog_done
+global 6
+global 4
+eq
+global 5
+num 9
+eq
+add
+num 2
+eq
+unless am_obj
+call lose_life
+ret
+label am_obj
+global 10
+unless am_try_spawn
+global 12
+num 1
+add
+save 12
+global 12
+global 5
+eq
+global 11
+global 4
+eq
+add
+num 2
+eq
+unless am_obj_clear
+global 5
+num 1
+add
+global 4
+num 0
+call gravity
+save 5
+label am_obj_clear
+global 12
+num 9
+lt
+unless am_obj_do_clear
+ret
+label am_obj_do_clear
+num 0
+save 10
+ret
+label am_try_spawn
+global 8
+num 5
+call mod_n
+num 1
+sub
+unless am_obj_done
+num 3
+call rand_n
+store 0
+load 0
+call win_x
+save 11
+num 0
+save 12
+num 1
+save 10
+label am_obj_done
+ret
+
+# room_move: cheese room. a/d walk, leave footprints, catch mice.
+label room_move
+global 25
+num 97
+eq
+unless rm_d
+global 4
+num 0
+eq
+num 1
+sub
+unless rm_left_done
+global 4
+save 17
+num 6
+save 18
+global 4
+num 1
+sub
+save 4
+label rm_left_done
+jump rm_tick
+label rm_d
+global 25
+num 100
+eq
+unless rm_tick
+global 4
+num 19
+eq
+num 1
+sub
+unless rm_right_done
+global 4
+save 17
+num 6
+save 18
+global 4
+num 1
+add
+save 4
+label rm_right_done
+label rm_tick
+global 19
+global 4
+eq
+unless rm_broom
+global 14
+num 1
+add
+save 14
+num 0
+num 1
+sub
+save 19
+global 0
+num 50
+add
+save 0
+global 14
+num 4
+eq
+unless rm_broom
+num 0
+store 0
+num 0
+store 1
+label rm_bonus_loop
+load 1
+global 2
+lt
+unless rm_bonus_done
+load 0
+num 100
+add
+store 0
+load 1
+num 1
+add
+store 1
+jump rm_bonus_loop
+label rm_bonus_done
+global 15
+num 60
+lt
+unless rm_bonus_add
+load 0
+num 60
+global 15
+sub
+add
+store 0
+label rm_bonus_add
+global 0
+load 0
+add
+save 0
+num 0
+save 3
+num 1
+save 13
+num 10
+save 4
+num 9
+save 5
+ret
+label rm_broom
+global 18
+unless rm_broom_cat
+global 16
+global 17
+lt
+unless rm_broom_left
+global 16
+num 1
+add
+save 16
+jump rm_broom_after
+label rm_broom_left
+global 16
+global 17
+num 1
+add
+lt
+unless rm_broom_after
+global 16
+num 1
+sub
+save 16
+label rm_broom_after
+global 16
+global 17
+eq
+unless rm_broom_age
+num 0
+save 18
+label rm_broom_age
+global 18
+num 1
+sub
+save 18
+jump rm_mouse
+label rm_broom_cat
+global 16
+global 4
+lt
+unless rm_broom_cat_r
+global 16
+num 1
+add
+save 16
+jump rm_push
+label rm_broom_cat_r
+global 16
+global 4
+num 1
+add
+lt
+unless rm_push
+global 16
+num 1
+sub
+save 16
+label rm_push
+global 16
+global 4
+eq
+unless rm_mouse
+global 4
+global 16
+lt
+unless rm_push_r
+global 4
+num 0
+eq
+num 1
+sub
+unless rm_push_done
+global 4
+num 1
+sub
+save 4
+jump rm_push_done
+label rm_push_r
+global 4
+num 19
+eq
+num 1
+sub
+unless rm_push_done
+global 4
+num 1
+add
+save 4
+label rm_push_done
+label rm_mouse
+global 19
+num 0
+num 1
+sub
+eq
+unless rm_mouse_done
+global 8
+num 4
+call mod_n
+unless rm_mouse_done
+num 5
+call rand_n
+store 0
+load 0
+num 0
+eq
+unless rm_h1
+num 3
+save 19
+jump rm_mouse_done
+label rm_h1
+load 0
+num 1
+eq
+unless rm_h2
+num 7
+save 19
+jump rm_mouse_done
+label rm_h2
+load 0
+num 2
+eq
+unless rm_h3
+num 11
+save 19
+jump rm_mouse_done
+label rm_h3
+load 0
+num 3
+eq
+unless rm_h4
+num 15
+save 19
+jump rm_mouse_done
+label rm_h4
+num 19
+save 19
+label rm_mouse_done
+global 15
+num 1
+add
+save 15
+ret
+
+# heart_move: heart platforms. a/d walk, w climb, s drop.
+label heart_move
+global 25
+num 97
+eq
+unless hm_d
+global 4
+num 0
+eq
+num 1
+sub
+unless hm_left_done
+global 4
+num 1
+sub
+save 4
+label hm_left_done
+global 5
+global 4
+num 2
+call gravity
+save 5
+jump hm_tick
+label hm_d
+global 25
+num 100
+eq
+unless hm_w
+global 4
+num 19
+eq
+num 1
+sub
+unless hm_right_done
+global 4
+num 1
+add
+save 4
+label hm_right_done
+global 5
+global 4
+num 2
+call gravity
+save 5
+jump hm_tick
+label hm_w
+global 25
+num 119
+eq
+unless hm_s
+global 5
+num 1
+eq
+num 1
+sub
+unless hm_climb
+global 5
+num 3
+eq
+unless hm_climb3
+global 5
+num 2
+sub
+global 4
+num 2
+call standable
+unless hm_climb_done
+global 5
+num 2
+sub
+save 5
+jump hm_climb_done
+label hm_climb3
+global 5
+num 3
+sub
+global 4
+num 2
+call standable
+unless hm_climb_done
+global 5
+num 3
+sub
+save 5
+label hm_climb_done
+jump hm_tick
+label hm_climb
+global 5
+num 1
+eq
+unless hm_tick
+global 4
+num 9
+eq
+global 4
+num 10
+eq
+add
+unless hm_tick
+global 2
+num 1
+add
+save 2
+global 1
+num 1
+add
+save 1
+num 0
+save 3
+num 0
+num 1
+sub
+save 13
+num 10
+save 4
+num 9
+save 5
+ret
+label hm_s
+global 25
+num 115
+eq
+unless hm_tick
+global 5
+num 1
+add
+global 4
+num 2
+call gravity
+save 5
+label hm_tick
+global 20
+global 21
+add
+save 20
+global 20
+num 2
+eq
+num 1
+sub
+unless hm_p1_r
+num 1
+save 21
+jump hm_p1_done
+label hm_p1_r
+global 20
+num 17
+eq
+num 1
+sub
+unless hm_p1_done
+num 0
+num 1
+sub
+save 21
+label hm_p1_done
+global 22
+global 23
+add
+save 22
+global 22
+num 5
+eq
+num 1
+sub
+unless hm_p2_r
+num 1
+save 23
+jump hm_p2_done
+label hm_p2_r
+global 22
+num 14
+eq
+num 1
+sub
+unless hm_p2_done
+num 0
+num 1
+sub
+save 23
+label hm_p2_done
+global 5
+num 6
+eq
+global 4
+global 20
+eq
+add
+num 2
+eq
+unless hm_p2_hit
+global 5
+num 1
+add
+global 4
+num 2
+call gravity
+save 5
+label hm_p2_hit
+global 5
+num 3
+eq
+global 4
+global 22
+eq
+add
+num 2
+eq
+unless hm_done
+global 5
+num 1
+add
+global 4
+num 2
+call gravity
+save 5
+label hm_done
+ret

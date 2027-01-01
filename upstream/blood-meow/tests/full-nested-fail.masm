@@ -1,0 +1,64 @@
+# Like full-nested, but B ends with fail.
+num 1
+num 0
+fiber
+resume
+say
+say
+text "still here"
+say
+jump 3
+label 1
+drop
+num 2
+num 0
+fiber
+store 0
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+load 0
+resume
+ret
+label 2
+drop
+text "oops"
+fail
+# Even though the middle task couldn't receive the diagnostic, the root
+# can inspect both records, starting with the original child's failure.
+label 3
+num 1
+sys1
+say
+num 2
+sys1
+say
+ret

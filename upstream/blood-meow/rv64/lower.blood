@@ -1,0 +1,85 @@
+// AOT for Julia's one-hart profile. Only computed returns and switches of
+// fiber need the continuation table. Static MEOW branches stay direct.
+fn lower(p:Program) -> str fails { std.Malformed } {
+    let ir = "declare void @push(i64)\ndeclare i64 @pop()\ndeclare i64 @integer(i64)\ndeclare void @text(ptr)\ndeclare void @op(i64,i64,i64)\n"
+    ir.push("declare i64 @kitchen_catch() returns_twice\ndeclare void @begin_instruction(i64,i64,ptr,i64)\n")
+    ir.push("declare void @call_at(i64)\ndeclare i64 @return_to()\ndeclare i64 @resume_at(i64)\ndeclare i64 @yield_at(i64)\ndeclare i64 @fail_at(i64)\ndeclare void @panic() noreturn\n")
+    ir.push("declare i64 @yield_value_at(i64)\ndeclare i64 @resume_value_at(i64)\ndeclare i64 @give_at(i64)\n")
+    let labels = "define i64 @resolve(i64 %label) {\n  switch i64 %label, label %bad [\n"
+    let targets = ""
+    let n = p.code.len()
+    for i in 0..n {
+        let ins = p.code[i]
+        if ins.op == 6 {
+            labels.push("    i64 ${ins.arg}, label %L$i\n")
+            targets.push("L$i:\n  ret i64 $i\n")
+        }
+        if ins.op == 1 {
+            ir.push("@s$i = private constant [${ins.text.len()+1} x i8] [")
+            for j in 0..ins.text.len() {
+                let b = ins.text.byte(j)
+                if b == 0 { fail std.Malformed { at:ins.line.to_u64() } }
+                ir.push("i8 $b, ")
+            }
+            ir.push("i8 0]\n")
+        }
+    }
+    ir.push("$labels  ]\nbad:\n  ret i64 -1\n$targets}\n")
+    // A contained fault in a child comes back through kitchen_catch with the
+    // parent's next PC plus one (see trip() in runtime.c).
+    ir.push("define void @julia() {\nentry:\n  %dest = alloca i64\n  %thrown = call i64 @kitchen_catch()\n  %first = icmp eq i64 %thrown, 0\n  br i1 %first, label %p0, label %caught\ncaught:\n  %back = sub i64 %thrown, 1\n  store i64 %back, ptr %dest\n  br label %dispatch\ndispatch:\n  %pc = load i64, ptr %dest\n  switch i64 %pc, label %bad [\n    i64 -1, label %finished\n")
+    for i in 0..n { ir.push("    i64 $i, label %p$i\n") }
+    ir.push("  ]\nbad:\n  call void @panic()\n  unreachable\nfinished:\n  ret void\n")
+    for i in 0..n {
+        let ins = p.code[i]
+        let k = ins.op
+        let a = ins.arg
+        let line = ins.line
+        let next = i+1
+        ir.push("p$i:\n  call void @begin_instruction(i64 $line, i64 $k, ptr null, i64 $i)\n")
+        if k == 0 { ir.push("  call void @push(i64 $a)\n") }
+        else if k == 1 { ir.push("  call void @text(ptr @s$i)\n") }
+        else if k >= 7 && k <= 9 {
+            let to = p.labels.get(a) ?? n
+            if k == 9 { ir.push("  call void @call_at(i64 $next)\n") }
+            if k == 8 {
+                ir.push("  %w$i = call i64 @pop()\n  %x$i = call i64 @integer(i64 %w$i)\n  %c$i = icmp eq i64 %x$i, 0\n  br i1 %c$i, label %p$to, label %p$next\n")
+            } else { ir.push("  br label %p$to\n") }
+            continue
+        } else if k == 10 || (k >= 28 && k <= 30) || k == 46 || (k > 50 && k < 63) || (k > 71 && k != 73) {
+            let action = match k {
+                10 => "return_to()", 28 => "resume_at(i64 $next)",
+                29 => "yield_at(i64 $next)", 30 => "fail_at(i64 $line)",
+                51 => "yield_value_at(i64 $next)", 52 => "resume_value_at(i64 $next)",
+                72 => "give_at(i64 $next)",
+                _ => fail std.Malformed { at:line.to_u64() },
+            }
+            ir.push("  %r$i = call i64 @$action\n  store i64 %r$i, ptr %dest\n  br label %dispatch\n")
+            continue
+        } else if k >= 13 && k <= 17 {
+            ir.push("  %b$i = call i64 @pop()\n")
+            if k == 13 { ir.push("  call void @push(i64 %b$i)\n  call void @push(i64 %b$i)\n") }
+            if k >= 15 {
+                ir.push("  %a$i = call i64 @pop()\n")
+                if k == 17 {
+                    // Left unchecked: the AOT profile documents handle equality.
+                    ir.push("  %eq$i = icmp eq i64 %a$i, %b$i\n  %v$i = zext i1 %eq$i to i64\n")
+                } else {
+                    let alu = if k == 15 { "add" } else { "sub" }
+                    ir.push("  %y$i = call i64 @integer(i64 %b$i)\n  %x$i = call i64 @integer(i64 %a$i)\n")
+                    ir.push("  %s$i = $alu i64 %x$i, %y$i\n  %v$i = call i64 @integer(i64 %s$i)\n")
+                }
+                ir.push("  call void @push(i64 %v$i)\n")
+            }
+        } else if k != 6 { ir.push("  call void @op(i64 $k, i64 $a, i64 $line)\n") }
+        ir.push("  br label %p$next\n")
+    }
+    ir.push("p$n:\n  br label %bad\n}\n")
+    ir
+}
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } {
+        let p = parse(std.sys.Stdio.read_all_bytes(1048576)?.to_str()?)?
+        std.sys.Stdio.write_out(lower(p)?)?
+    }
+}

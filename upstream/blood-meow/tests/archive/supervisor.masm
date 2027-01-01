@@ -1,0 +1,57 @@
+# Print the directory and exercise absent/root lookups before spawning.
+sys32
+say
+num 0
+sys33
+say
+num 1
+sys33
+say
+num 2
+sys33
+say
+num 3
+sys33
+say
+num 4
+sys33
+say
+num 4
+num 0
+sys34
+say
+num 0
+num 0
+sys34
+say
+# Lose one worker. Keep her fault while hello reuses her slot.
+num 3
+num 0
+sys34
+resume
+say
+drop
+num 1
+num 0
+sys34
+save 1
+num 2
+num 0
+sys34
+save 2
+global 1
+resume
+say
+global 2
+resume
+say
+global 1
+resume
+say
+global 2
+resume
+say
+num 1
+sys1
+say
+ret

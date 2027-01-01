@@ -1,0 +1,48 @@
+# Slot reuse (#20 step 3). A finishes, so her handle gives 0. B reuses slot 1
+# as generation 2 and faults. A's handle still gives 0 after the reuse, even
+# in the root, and while C holds the slot it never runs C. C's own handle
+# starts her from her first instruction.
+num 1
+num 0
+fiber
+store 0
+load 0
+resume
+say
+load 0
+resume
+say
+num 2
+num 0
+fiber
+resume
+say
+sys0
+say
+say
+say
+load 0
+resume
+say
+num 3
+num 0
+fiber
+store 1
+load 0
+resume
+say
+load 1
+resume
+say
+text "still here"
+say
+ret
+label 1
+ret
+label 2
+drop
+drop
+label 3
+text "fresh"
+say
+ret

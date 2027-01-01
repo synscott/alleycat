@@ -1,0 +1,54 @@
+# A full parent that is not the root (Lain, #22 review). B faults, A has no
+# room for the result, so A faults at its own resume. The root gets that -1.
+num 1
+num 0
+fiber
+resume
+say
+say
+text "still here"
+say
+ret
+label 1
+drop
+num 2
+num 0
+fiber
+store 0
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+load 0
+resume
+ret
+label 2
+drop
+drop

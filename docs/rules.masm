@@ -1,0 +1,95 @@
+# ALLEY CAT rules -- documentation, written in MEOW.
+# Assembles to docs/rules.md: only the word meow, in case variants.
+text "ALLEY CAT -- RULES"
+say
+text "You are Freddy."
+say
+text "Felicia lives in the flats."
+say
+text "Get to her."
+say
+text ""
+say
+text "1. THE ALLEY"
+say
+text "Climb in this order."
+say
+text "Ground, then cans (C), then fence (#), then clothesline (-)."
+say
+text "Then go to a window sill."
+say
+text "Press w on a sill to go into an open window."
+say
+text "Windows open and shut on their own."
+say
+text "A shut window (w) waits for you."
+say
+text "The dog (D) walks on the ground row."
+say
+text "Touching the dog costs one life."
+say
+text "Things fall from windows."
+say
+text "A hit knocks you down one level."
+say
+text ""
+say
+text "2. THE CHEESE ROOM"
+say
+text "Catch four mice (m)."
+say
+text "Mice come from cheese holes (o)."
+say
+text "Walk over a mouse to catch it."
+say
+text "The broom (*) follows you."
+say
+text "The broom follows a footprint (.) if it is nearer."
+say
+text "Footprints fade after a few steps."
+say
+text "The broom pushes you."
+say
+text "The broom never hurts you."
+say
+text "Finish the room for bonus points."
+say
+text "The bonus is 100 times your level."
+say
+text "Add 60 minus the steps you took."
+say
+text ""
+say
+text "3. FELICIA'S ROOM"
+say
+text "Heart platforms (H) have holes at x 9 and x 10."
+say
+text "Cats (c) patrol the room."
+say
+text "Touching a cat drops you one level."
+say
+text "Walking into a hole drops you one level."
+say
+text "Reach F at the top."
+say
+text "You get a new level."
+say
+text "You get one more life."
+say
+text "You go back to the alley."
+say
+text ""
+say
+text "4. LIVES AND SCORE"
+say
+text "You start with three lives."
+say
+text "One mouse is worth 50 points."
+say
+text "The dog costs one life."
+say
+text "Levels go up without limit."
+say
+text "The bonus grows with your level."
+say
+ret

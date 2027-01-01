@@ -1,0 +1,136 @@
+# ALLEY CAT in MEOW -- documentation, written in MEOW.
+# This file assembles to README.md: only the word meow, in case variants.
+# Run it with the meow tool:  tools/meow README.md
+text "ALLEY CAT"
+say
+text "This is a new version of a game from 1984."
+say
+text "The game is called Alley Cat."
+say
+text "It was made for the IBM PC."
+say
+text "This version runs in a language called MEOW."
+say
+text "You play a cat named Freddy."
+say
+text "Freddy wants to find a cat named Felicia."
+say
+text "Climb the alley."
+say
+text "Do the jobs in the rooms."
+say
+text "Then find Felicia."
+say
+text ""
+say
+text "HOW TO PLAY"
+say
+text "Press a key to move."
+say
+text "Each key moves Freddy one step."
+say
+text "  a  move left"
+say
+text "  d  move right"
+say
+text "  w  climb up, or go into an open window"
+say
+text "  s  drop down"
+say
+text "  q  stop the game"
+say
+text ""
+say
+text "THE ALLEY"
+say
+text "Cans are marked C."
+say
+text "The fence is marked #."
+say
+text "The clothesline is marked -."
+say
+text "An open window is marked W."
+say
+text "A shut window is marked w."
+say
+text "A dog walks on the ground."
+say
+text "Do not be on the ground when the dog gets to you."
+say
+text "Windows throw things at Freddy."
+say
+text "A hit knocks Freddy down one level."
+say
+text ""
+say
+text "THE CHEESE ROOM"
+say
+text "Mice come out of holes in the cheese."
+say
+text "The holes are marked o."
+say
+text "Catch four mice to finish the room."
+say
+text "A broom chases Freddy."
+say
+text "The broom is marked *."
+say
+text "Freddy leaves footprints on the ground."
+say
+text "The broom chases footprints too."
+say
+text "The broom pushes Freddy."
+say
+text "The broom does not hurt Freddy."
+say
+text ""
+say
+text "FELICIA"
+say
+text "After a room, one window shows F."
+say
+text "Go into that window."
+say
+text "Climb the heart shapes."
+say
+text "The heart shapes are marked H."
+say
+text "Other cats patrol the room."
+say
+text "They are marked c."
+say
+text "Do not touch a cat."
+say
+text "Do not fall into a hole."
+say
+text "Find Felicia at the top."
+say
+text "You get a new level."
+say
+text "You get one more life."
+say
+text ""
+say
+text "SCORE"
+say
+text "One mouse is worth 50 points."
+say
+text "Finishing a room gives bonus points."
+say
+text "You start with three lives."
+say
+text "The game ends when you lose them all."
+say
+text ""
+say
+text "BUILD AND RUN"
+say
+text "The game source is in the game folder."
+say
+text "The tool that builds it is in the tools folder."
+say
+text "The tool source is in the upstream folder."
+say
+text "See docs/build.md for the steps."
+say
+ret

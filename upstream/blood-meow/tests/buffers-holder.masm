@@ -1,0 +1,13 @@
+# A fresh arena's first buffer has payload 0. As a sys19 holder it must
+# fault like a vector, never mean the root.
+num 1
+bytes
+num 1
+num 3
+num 0
+fiber
+sys18
+sys19
+ret
+label 3
+ret

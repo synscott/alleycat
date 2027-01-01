@@ -1,0 +1,126 @@
+# One integer between isolated workers, by send right. First a worker sends
+# -1 to a live receiver, who takes it and then finds the mailbox empty. Then
+# queue 7 for a receiver, crash her, start a replacement in the same slot,
+# and send 8: the new cat gets only 8, and the old right is refused.
+# The root grants each sender index 1. Globals: 0 receiver, 1 her endpoint,
+# 2 sender.
+num 1
+num 2
+sys2
+save 0
+global 0
+resume
+drop
+num 4
+num 0
+sys2
+dup
+num 1
+global 0
+sys18
+sys19
+dup
+resume
+drop
+drop
+global 0
+resume
+drop
+
+num 1
+num 0
+sys2
+save 0
+global 0
+resume
+drop
+global 0
+sys18
+save 1
+num 2
+num 0
+sys2
+save 2
+global 2
+num 1
+global 1
+sys19
+global 2
+resume
+drop
+global 0
+resume
+say
+drop
+num 1
+num 1
+sys2
+save 0
+global 2
+resume
+say
+num 0
+num 1
+global 0
+sys18
+sys19
+num 1
+num 8
+sys16
+say
+global 0
+resume
+say
+ret
+
+# Receiver. Given 0: wait once, then crash with her mail unread.
+# Given 1: take, and take again from the empty mailbox. Given 2: wait once first.
+label 1
+dup
+unless 3
+num 1
+sub
+unless 6
+yield
+label 6
+sys17
+say
+say
+sys17
+say
+ret
+label 3
+drop
+yield
+text "crash"
+fail
+
+# A worker's post, by her grant at index 1, to a live receiver: -1, to show negative data crosses too.
+label 4
+drop
+num 1
+num 0
+num 1
+sub
+sys16
+say
+ret
+
+# Sender, granted the first receiver: 7 is delivered, 9 finds the mailbox
+# full, and 8 after the restart finds her right stale.
+label 2
+drop
+num 1
+num 7
+sys16
+say
+num 1
+num 9
+sys16
+say
+yield
+num 1
+num 8
+sys16
+say
+ret

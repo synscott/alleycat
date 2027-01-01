@@ -1,0 +1,110 @@
+# One boot. Park PID 2 on an absolute deadline the supervisor cannot move.
+sys8
+num 2
+num 20
+sys9
+dup
+say
+num 1000000
+add
+fiber
+sys7
+store 0
+num 2
+sys5
+load 0
+resume
+drop
+num 2
+sys12
+
+# Sentinel, worker input, restart budget. Change only the budget to decline.
+num 7
+num 9
+store 1
+num 9
+store 2
+
+label 30
+num 1
+num 10
+load 1
+sys2
+sys7
+num 1
+sys5
+resume
+dup
+say
+unless 40
+# Fault. Name the exact life, then cite its fault number in the decision.
+dup
+say
+sys0
+say
+say
+store 3
+load 2
+unless 35
+text "restart "
+show
+load 3
+say
+load 2
+num 1
+sub
+store 2
+load 1
+num 1
+sub
+store 1
+jump 30
+
+label 35
+text "decline "
+show
+load 3
+say
+jump 50
+label 40
+text "done"
+say
+label 50
+say
+# Read the first diagnostic and its identity after the last worker is gone.
+num 1
+sys1
+dup
+say
+sys0
+say
+say
+say
+global 0
+sys10
+num 2
+sys13
+num 2
+sys5
+load 0
+resume
+say
+ret
+
+label 20
+save 0
+yield
+text "awake 2"
+say
+ret
+
+label 10
+# Two allocations per life: leaking would exhaust 16 objects before life 10.
+vector
+drop
+map
+drop
+unless 11
+drop
+label 11
+ret

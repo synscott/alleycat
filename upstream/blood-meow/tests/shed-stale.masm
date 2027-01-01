@@ -1,0 +1,36 @@
+# A finishes. B is isolated and now occupies A's slot.
+num 10
+num 0
+fiber
+dup
+store 0
+resume
+say
+num 10
+num 57
+sys2
+store 1
+# The sibling sees finished A, not a live isolated worker.
+num 20
+load 0
+fiber
+resume
+say
+say
+# Only B's own handle can start B. No PID binding or trace leaked.
+load 1
+resume
+say
+ret
+label 10
+say
+ret
+label 20
+dup
+resume
+say
+store 0
+num 8
+load 0
+sys7
+ret

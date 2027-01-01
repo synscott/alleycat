@@ -1,0 +1,48 @@
+# A file app that counts '\n' bytes in her granted file, like wc -l.
+# She drops the root's first resume word and keeps n, the file length or a
+# refusal. She never asks for more than n bytes.
+drop
+dup
+num 1
+lt
+unless have_file
+dup
+unless empty
+text "refused "
+show
+say
+ret
+label empty
+say
+ret
+label have_file
+dup
+store 1
+yield_value
+store 0
+num 0
+store 2
+num 0
+store 3
+label loop
+load 2
+load 1
+lt
+unless done
+load 0
+load 2
+get
+num 10
+eq
+load 3
+add
+store 3
+load 2
+num 1
+add
+store 2
+jump loop
+label done
+load 3
+say
+ret

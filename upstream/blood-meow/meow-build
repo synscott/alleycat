@@ -1,0 +1,24 @@
+#!/bin/sh
+# Freeze a parsed MEOW program into a standalone native VM executable.
+set -eu
+if [ "$#" -ne 3 ] || [ "$2" != -o ] || [ -z "$3" ]; then
+    echo "usage: meow-build FILE -o OUTPUT" >&2
+    exit 2
+fi
+case "$(blood --version)" in "blood 0.0.29 "*) ;; *) echo 'Requires Blood 0.0.29' >&2; exit 1;; esac
+here=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+repo=$here
+case "$3" in /*) output=$3;; *) output="$PWD/$3";; esac
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+echo 'Package { name: "freeze", entry: "freeze.main" }' > "$work/package.blood"
+echo 'namespace freeze' > "$work/main.blood"
+awk -v lang=blood -f "$repo/parser/grammar.awk" "$repo/parser/meow.grammar" >> "$work/main.blood"
+cat "$repo/parser/parser.blood" "$here/freeze/freeze.blood" >> "$work/main.blood"
+(cd "$work" && blood build -o generator)
+"$work/generator" < "$1" > "$work/image.txt"
+echo 'namespace freeze' > "$work/main.blood"
+awk -v lang=blood -f "$repo/parser/grammar.awk" "$repo/parser/meow.grammar" >> "$work/main.blood"
+cat "$repo/parser/parser.blood" "$repo/vm/vm.blood" "$repo/purrf.blood" \
+    "$work/image.txt" "$here/freeze/runner.blood" >> "$work/main.blood"
+(cd "$work" && blood build -o "$output")

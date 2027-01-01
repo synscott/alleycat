@@ -1,0 +1,49 @@
+# Like full-parent, but the child ends with fail (Syne and Ari, #22 review).
+# fail_at reaches leave(FAULT) without trip(), so it needs the same check.
+num 1
+num 5
+fiber
+store 0
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+load 0
+resume
+say
+say
+say
+text "still here"
+say
+ret
+label 1
+drop
+text "oops"
+fail

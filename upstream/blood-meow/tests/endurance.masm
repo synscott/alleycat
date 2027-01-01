@@ -1,0 +1,54 @@
+# Clean-life baseline. Keep the kitchen below its global instruction limit.
+num 2048
+store 0
+num 7
+num 0
+label 1
+num 10
+num 16
+sys2
+dup
+resume
+# Require a yield: a closed handle would also report done on resume.
+num 1
+eq
+unless 3
+resume
+unless 2
+label 3
+text "worker did not yield then finish"
+say
+ret
+
+label 2
+# Count only completed lives. The root's sentinel must still be underneath.
+num 1
+add
+dup
+load 0
+eq
+unless 1
+say
+say
+ret
+
+label 10
+# Every private vector must start empty. Leave each one dirty for reuse.
+vector
+dup
+size
+unless 11
+text "inherited vector"
+fail
+label 11
+num 73
+append
+num 1
+sub
+dup
+unless 12
+jump 10
+label 12
+drop
+yield
+ret

@@ -1,0 +1,258 @@
+# give (sys41): the root copies a span of her buffer into a waiting worker's
+# own pool. Every refusal is -2 and resumes no one. RV64 kitchen and AOT.
+# Root buffer: 64 bytes, byte i = (250 + i) mod 256, so 255 and 0 are in it.
+num 64
+bytes
+store 0
+num 0
+store 1
+num 250
+store 2
+label 1
+load 1
+num 64
+eq
+unless 2
+jump 3
+label 2
+load 0
+load 1
+load 2
+put
+load 2
+num 1
+add
+store 2
+load 2
+num 256
+eq
+unless 4
+num 0
+store 2
+label 4
+load 1
+num 1
+add
+store 1
+jump 1
+label 3
+# A holds 3 of her 4 buffers and waits in sys20.
+num 10
+num 0
+worker
+store 3
+load 3
+num 0
+resume_with
+say
+drop
+# Refused: past the end, offset -1, len 0, len 1025, len -1, would wrap.
+load 3
+load 0
+num 30
+num 42
+give
+say
+load 3
+load 0
+num 0
+num 1
+sub
+num 4
+give
+say
+load 3
+load 0
+num 5
+num 0
+give
+say
+load 3
+load 0
+num 0
+num 1025
+give
+say
+load 3
+load 0
+num 5
+num 0
+num 1
+sub
+give
+say
+load 3
+load 0
+num 2147483647
+num 2147483647
+give
+say
+# The good give takes her last slot, so the refusals spent none. A
+# one-instruction slice cuts her before her first get (status 3).
+num 1
+slice
+load 3
+load 0
+num 5
+num 42
+give
+say
+num 0
+slice
+# Overwrite the source; she must still read the original 255.
+load 0
+num 5
+num 99
+put
+# Cut, not waiting in sys20: refused.
+load 3
+load 0
+num 0
+num 1
+give
+say
+load 3
+resume
+say
+drop
+# Her pool is full now.
+load 3
+load 0
+num 0
+num 1
+give
+say
+load 3
+num 0
+resume_with
+say
+# Her put on her copy did not reach the root.
+load 0
+num 5
+get
+say
+load 0
+num 6
+get
+say
+# B reuses A's slot. A's old handle is stale: refused, nothing allocated.
+num 20
+num 0
+worker
+store 4
+load 4
+num 0
+resume_with
+say
+drop
+load 3
+load 0
+num 0
+num 4
+give
+say
+load 4
+load 0
+num 0
+num 4
+give
+say
+# C never ran, so she is not waiting in sys20.
+num 20
+num 0
+worker
+store 5
+load 5
+load 0
+num 0
+num 4
+give
+say
+# D tries to give and faults.
+num 30
+num 0
+worker
+num 0
+resume_with
+say
+say
+ret
+label 10
+drop
+drop
+num 1
+bytes
+drop
+num 1
+bytes
+drop
+num 1
+bytes
+drop
+num 0
+yield_value
+store 0
+load 0
+size
+say
+num 0
+store 1
+label 11
+load 1
+num 42
+eq
+unless 12
+jump 13
+label 12
+load 0
+load 1
+get
+emit
+load 1
+num 1
+add
+store 1
+jump 11
+label 13
+num 10
+emit
+load 0
+num 0
+num 7
+put
+load 0
+num 0
+get
+say
+num 0
+yield_value
+drop
+ret
+label 20
+drop
+drop
+num 0
+yield_value
+store 0
+load 0
+size
+say
+num 1
+bytes
+drop
+num 1
+bytes
+drop
+num 1
+bytes
+drop
+ret
+label 30
+drop
+drop
+num 0
+num 0
+num 0
+num 0
+give
+ret

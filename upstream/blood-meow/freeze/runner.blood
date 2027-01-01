@@ -1,0 +1,23 @@
+// The VM starts with decoded instructions and original source line numbers.
+// The only strings built here are UTF-8 operands, not MEOW source.
+priv fn frozen(mut p: Program, op: i64, arg: i64, line: i64, raw: [u8]) fails { std.Malformed } {
+    let bytes = std.bytes.Bytes.new()
+    for b in raw { bytes.push_byte(b) }
+    if op == 6 { p.labels.insert(arg, p.code.len()) }
+    p.code.push(Instruction { op, arg, line, text: bytes.into_str()? })
+}
+
+pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } {
+        let p = Program { code: [], labels: Map.new<i64, u64>() }
+        image(mut p)?
+        let trace = new_trace(p, false)
+        let fault = execute(p, 1000000, mut trace)?
+        std.sys.Stdio.write_out(trace.boot)?
+        if !fault.is_empty() {
+            std.sys.Stdio.eprintln("meow: $fault")
+            return 1
+        }
+        0
+    }
+}

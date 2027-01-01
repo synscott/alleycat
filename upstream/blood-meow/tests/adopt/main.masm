@@ -1,0 +1,22 @@
+# Two libraries with the same private labels, sharing a third. Label 7 and the
+# child's label are the recipe's own; words get the numbers after 7.
+adopt "left"
+adopt "right"
+num 3
+call left.count
+say
+num 3
+call right.count
+say
+num child
+num 5
+fiber
+resume
+say
+jump 7
+label child
+call left.count
+say
+ret
+label 7
+ret

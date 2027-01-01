@@ -1,0 +1,35 @@
+# 245 clean workers spend 1,003,520 instructions in one boot. None can
+# consume the kitchen's million instructions for the root and ordinary fibers.
+num 245
+label 1
+num 2
+num 682
+sys2
+resume
+unless 3
+text "worker did not finish"
+say
+ret
+label 3
+num 1
+sub
+dup
+unless 4
+jump 1
+label 4
+text "still here"
+say
+ret
+
+# Entry + 681 full turns + a five-instruction last turn + four to finish.
+label 2
+label 5
+num 1
+sub
+dup
+unless 6
+jump 5
+label 6
+drop
+num 0
+ret

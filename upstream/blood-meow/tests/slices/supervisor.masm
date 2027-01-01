@@ -1,0 +1,63 @@
+# Two ready flags. Only this recipe picks the order of the two turns.
+sys8
+num 1
+save 1
+num 1
+save 2
+label 1
+global 1
+unless 2
+num 1
+call 10
+save 1
+label 2
+global 2
+unless 3
+num 2
+call 10
+save 2
+label 3
+global 1
+global 2
+add
+unless 4
+jump 1
+label 4
+# Exercise the kitchen alarm through sys4 after U dispatch.
+sys9
+num 50000
+add
+sys4
+say
+text "supervisor awake"
+say
+ret
+
+# turn(image) -> still running
+label 10
+dup
+sys33
+show
+sys240
+dup
+num 3
+eq
+unless 11
+drop
+drop
+text " paused"
+say
+num 1
+ret
+label 11
+unless 12
+text " fault "
+show
+jump 13
+label 12
+text " done "
+show
+label 13
+say
+num 0
+ret

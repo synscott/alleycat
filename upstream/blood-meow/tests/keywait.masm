@@ -1,0 +1,260 @@
+# Clock recipe with a key-polling cook (see the end). 10 MHz, common epoch.
+# Globals: 0 next PID counter, 1 process table, 2 ready FIFO, 3 sleepers,
+# 4 baseline, 5 requested deadline, 6 sleep flag, 7 running PID.
+sys8
+num 0
+save 0
+map
+save 1
+vector
+save 2
+vector
+save 3
+
+# Deliberately not deadline order. The fourth fiber never sleeps.
+num 60
+num 3000000
+call 10
+num 60
+num 1000000
+call 10
+num 60
+num 2000000
+call 10
+num 70
+num 0
+call 10
+sys9
+save 4
+jump 20
+
+# spawn(entry, argument). Record [pid, absolute deadline, fiber].
+label 10
+fiber
+store 0
+global 0
+num 1
+add
+save 0
+vector
+dup
+global 0
+append
+dup
+num 0
+append
+dup
+global 0
+load 0
+sys7
+append
+store 1
+global 1
+global 0
+load 1
+put
+global 2
+global 0
+append
+global 0
+sys5
+ret
+
+# Drain due timers before choosing a ready task. Locals 0 PID, 1 record,
+# 2 earliest PID, 3 earliest deadline, 4 index, 5 candidate, 6 candidate time.
+label 20
+global 3
+size
+unless 30
+global 3
+num 0
+get
+store 2
+load 2
+call 50
+store 3
+num 1
+store 4
+label 21
+load 4
+global 3
+size
+sys11
+unless 23
+global 3
+load 4
+get
+store 5
+load 5
+call 50
+store 6
+load 6
+load 3
+sys11
+unless 22
+load 6
+store 3
+load 5
+store 2
+label 22
+load 4
+num 1
+add
+store 4
+jump 21
+
+label 23
+sys9
+load 3
+sys11
+unless 25
+# Earliest deadline is in the future. Only park if no one can run.
+global 2
+size
+unless 24
+jump 31
+label 24
+load 3
+sys10
+jump 20
+
+label 25
+global 3
+load 2
+remove
+load 2
+sys13
+global 2
+load 2
+append
+load 2
+sys5
+jump 20
+
+# No timers left: an empty ready queue means all tasks have finished.
+label 30
+global 2
+size
+unless 40
+label 31
+global 2
+shift
+dup
+save 7
+store 0
+global 1
+load 0
+get
+store 1
+num 0
+save 6
+load 1
+num 2
+get
+resume
+dup
+unless 34
+num 1
+eq
+unless 35
+global 6
+unless 33
+load 1
+num 1
+global 5
+put
+global 3
+load 0
+append
+load 0
+sys12
+jump 20
+label 33
+global 2
+load 0
+append
+load 0
+sys5
+jump 20
+label 34
+drop
+global 1
+load 0
+delete
+jump 20
+label 35
+fail
+
+label 40
+text "idle"
+say
+ret
+
+# deadline(pid) -> tick
+label 50
+store 0
+global 1
+load 0
+get
+num 1
+get
+ret
+
+# Sleeper: turn a relative delay into an absolute deadline.
+label 60
+global 4
+add
+store 0
+# The scheduler records this deadline only once resume returns yielded.
+load 0
+call 61
+text "awake "
+show
+# PID of the current task, published by the dispatcher.
+global 7
+say
+ret
+
+# sleep_until(absolute tick)
+label 61
+save 5
+num 1
+save 6
+yield
+ret
+
+# The cook waits politely for a key: nine checks, with 50 ms naps between.
+# A blocking read here would stall the scheduler and every sleeper with it.
+label 70
+drop
+num 8
+store 1
+label 71
+sys14
+dup
+num 0
+num 1
+sub
+eq
+unless 73
+drop
+load 1
+unless 74
+load 1
+num 1
+sub
+store 1
+sys9
+num 500000
+add
+call 61
+jump 71
+label 73
+text "key "
+show
+say
+ret
+label 74
+text "no key"
+say
+ret

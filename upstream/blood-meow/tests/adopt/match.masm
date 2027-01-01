@@ -1,0 +1,115 @@
+# A directory entry at offset 32 of a sector, as Ari's FAT reader sees one.
+adopt "bytes"
+num 64
+bytes
+store 0
+text "HELLO   TXT"
+store 1
+num 0
+store 2
+label fill
+load 1
+load 2
+sys35
+store 3
+load 3
+unless filled
+load 0
+num 32
+load 2
+add
+load 3
+put
+load 2
+num 1
+add
+store 2
+jump fill
+label filled
+# 1: there. 0: the last letter differs. 0: one byte early. 1: a shorter name.
+load 0
+num 32
+text "HELLO   TXT"
+call bytes.match
+say
+load 0
+num 32
+text "HELLO   TXX"
+call bytes.match
+say
+load 0
+num 31
+text "HELLO   TXT"
+call bytes.match
+say
+load 0
+num 32
+text "HELLO"
+call bytes.match
+say
+# The largest 32-bit number keeps both halves: 65535 65535.
+load 0
+num 60
+num 255
+put
+load 0
+num 61
+num 255
+put
+load 0
+num 62
+num 255
+put
+load 0
+num 63
+num 255
+put
+load 0
+num 60
+call bytes.u32le
+say
+say
+# Before the start, as well as past the end, faults in the library.
+num before
+num 1
+fiber
+resume
+say
+say
+# Text running past the end faults in the library.
+num child
+num 1
+fiber
+resume
+say
+say
+ret
+label before
+drop
+num 1
+bytes
+num 0
+num 1
+sub
+text ""
+call bytes.match
+ret
+label child
+drop
+num 4
+bytes
+num 0
+text ""
+call bytes.match
+say
+num 4
+bytes
+dup
+num 3
+num 72
+put
+num 3
+text "HE"
+call bytes.match
+say
+ret

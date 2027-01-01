@@ -1,0 +1,6 @@
+# Adopted twice, home once. It adopts left back: a ring of cats is fine.
+adopt "left"
+label shared.less
+num 1
+sub
+ret

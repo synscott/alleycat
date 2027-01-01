@@ -1,0 +1,22 @@
+# Poll for two keys, then check nothing else is waiting: 104, 105, -1 for "hi".
+call 1
+say
+call 1
+say
+sys14
+say
+ret
+
+# key(): poll sys14 until it isn't -1. On the UART a byte may arrive late.
+label 1
+sys14
+dup
+num 0
+num 1
+sub
+eq
+unless 2
+drop
+jump 1
+label 2
+ret

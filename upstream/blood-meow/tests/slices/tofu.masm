@@ -1,0 +1,16 @@
+# Sum 200 down to 1 without yielding.
+num 0
+num 200
+store 0
+label 1
+load 0
+add
+load 0
+num 1
+sub
+dup
+store 0
+unless 2
+jump 1
+label 2
+ret

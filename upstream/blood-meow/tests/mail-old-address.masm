@@ -1,0 +1,44 @@
+# Found and shrunk by rv64/mail_lives.py with the generation check removed.
+# A cat ends with no mail, another takes her slot, and the root posts to the
+# first address, through a right it grants itself at index 1. It must be
+# refused, not delivered to the new cat.
+vector
+save 0
+num 0
+num 0
+sys2
+save 1
+global 0
+global 1
+sys18
+append
+global 1
+resume
+say
+drop
+num 1
+num 0
+sys2
+save 1
+global 0
+global 1
+sys18
+append
+num 0
+num 1
+global 0
+num 0
+get
+sys19
+num 1
+num 0
+sys16
+say
+ret
+label 0
+store 0
+text "ow"
+fail
+label 1
+store 0
+ret

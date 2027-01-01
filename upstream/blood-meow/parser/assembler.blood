@@ -1,0 +1,234 @@
+// MASM preserves blank source lines but strips whole-line comments.
+// Extended mnemonics use decimal sys0 ... sys255; sys16 and up take four words.
+// Word labels and adopted libraries are settled here: the kitchen only sees numbers.
+priv fn emit_digit(mut out: str, d: i64) {
+    for i in 0..4 {
+        let bit: i64 = [8i64, 4, 2, 1][i]
+        let c = if (d / bit) % 2 == 1 { "MEOW" } else { "meow" }
+        out.push(c[i..i+1])
+    }
+}
+
+priv fn emit_number(mut out: str, x: i64) {
+    if x >= 16 { emit_number(mut out, x / 16) }
+    out.push(" ")
+    emit_digit(mut out, x % 16)
+}
+
+// The first word of a row, and the rest without the space around it.
+priv fn split_row(s: str) -> (str, str) {
+    for i in 0..s.len() {
+        if s.byte(i) == 32 || s.byte(i) == 9 { return (s[..i].clone(), s[i..].trim().clone()) }
+    }
+    (s.clone(), "")
+}
+
+priv fn encode_line(mut out: str, s: str, n: u64, probe: bool, path: str) fails { std.Malformed, Stray } {
+    let (name, operand) = split_row(s)
+    let op: i64 = -1
+    for j in 0..287 {
+        if name == listing_name(j.to_i64(), probe) || name == op_name(j.to_i64()) {
+            op = j.to_i64()
+            break
+        }
+    }
+    if op == -1 {
+        for j in 31..287 {
+            if name == listing_name(j.to_i64(), !probe) {
+                let mode = if probe { "--workload" } else { "--probe" }
+                fail Stray { path: path.clone(), line: n, why: "$name belongs to $mode" }
+            }
+        }
+        fail std.Malformed { at: n }
+    }
+    if op >= 15 {
+        out.push("MEOW ")
+        if op >= 47 {
+            out.push("MEOW ")
+            emit_digit(mut out, (op - 31) / 16)
+            out.push(" ")
+            emit_digit(mut out, (op - 31) % 16)
+        } else if op >= 31 {
+            out.push("MEOW ")
+            emit_digit(mut out, op - 31)
+        } else { emit_digit(mut out, op - 15) }
+    } else { emit_digit(mut out, op) }
+    if op == 1 {
+        let text = try { std.json.decode<str>(operand)? } catch {
+            _ => fail std.Malformed { at: n },
+        }
+        for i in 0..text.len() {
+            let b = text.byte(i).to_i64()
+            out.push(" ")
+            emit_digit(mut out, b / 16)
+            out.push(" ")
+            emit_digit(mut out, b % 16)
+        }
+    } else if op < 10 {
+        let number = try { std.json.decode<i64>(operand)? } catch {
+            _ => fail std.Malformed { at: n },
+        }
+        if number < 0 { fail std.Malformed { at: n } }
+        emit_number(mut out, number)
+    } else if !operand.is_empty() { fail std.Malformed { at: n } }
+}
+
+// One recipe or library. A library's name is its label prefix; the recipe's is empty.
+struct Recipe { name: str, path: str, text: str, adopts: Vec<str> }
+// A problem with a source line, in words.
+struct Stray { path: str, line: u64, why: str }
+
+priv fn letter(b: u8) -> bool { b >= 97 && b <= 122 || b == 95 }
+
+// A lowercase word: letters and _, then digits too.
+fn is_word(s: str) -> bool {
+    if s.is_empty() || !letter(s.byte(0)) { return false }
+    for i in 1..s.len() {
+        let b = s.byte(i)
+        if !letter(b) && (b < 48 || b > 57) { return false }
+    }
+    true
+}
+
+priv fn takes_label(op: str) -> bool {
+    op == "label" || op == "jump" || op == "unless" || op == "call"
+}
+
+// The names a recipe adopts, in the order it asks for them.
+fn adopted(path: str, text: str) -> Vec<str> fails { Stray } {
+    let names = Vec.new<str>()
+    let n: u64 = 0
+    for row in text.lines() {
+        n = n + 1
+        let (op, operand) = split_row(row.trim())
+        if op == "adopt" {
+            let name = try { std.json.decode<str>(operand)? } catch { _ => "" }
+            if !is_word(name) {
+                fail Stray { path: path.clone(), line: n, why: "adopt takes a library name, like adopt \"bytes\"" }
+            }
+            names.push(name)
+        }
+    }
+    names
+}
+
+// The full name of a word label: "word" stays in its own file, "file.word" can be called
+// by anyone who adopted that file.
+priv fn full_name(r: Recipe, word: str, n: u64) -> str fails { Stray } {
+    for i in 0..word.len() {
+        if word.byte(i) != 46 { continue }
+        let owner = word[..i]
+        if !is_word(owner) || !is_word(word[i + 1..]) { break }
+        if owner == r.name { return word.clone() }
+        for name in r.adopts { if name == owner { return word.clone() } }
+        fail Stray { path: r.path.clone(), line: n, why: "to use $word, adopt \"$owner\" first" }
+    }
+    if !is_word(word) { fail Stray { path: r.path.clone(), line: n, why: "$word isn't a label" } }
+    "${r.name}:$word"
+}
+
+// The recipe comes first, then each library once. Word labels get the numbers after the
+// highest one the recipe uses, so what runs is ordinary numbered MEOW.
+fn assemble(recipes: Vec<Recipe>, probe: bool) -> str fails { std.Malformed, Stray } {
+    let labels = Map.new<str, i64>()
+    let words = Vec.new<str>()
+    let top: i64 = 0
+    let top_line: u64 = 1
+    for f in 0..recipes.len() {
+        let r = recipes[f].clone()
+        let n: u64 = 0
+        let first = ""
+        let last = ""
+        let first_line: u64 = 1
+        let at: u64 = 1
+        for row in r.text.lines() {
+            n = n + 1
+            let (op, operand) = split_row(row.trim())
+            if op.is_empty() || op.starts_with("#") || op == "adopt" { continue }
+            if first.is_empty() {
+                first = op.clone()
+                first_line = n
+            }
+            last = op.clone()
+            at = n
+            let number: i64 = std.num.parse_i64(operand) ?? -1
+            if f > 0 && number >= 0 && (takes_label(op) || op == "save" || op == "global") {
+                let why = if takes_label(op) { "a library's labels are words" }
+                          else { "a library can't use numbered globals; they belong to the recipe" }
+                fail Stray { path: r.path, line: n, why }
+            }
+            if takes_label(op) && number > top {
+                top = number
+                top_line = n
+            }
+            if op == "label" && number < 0 {
+                let name = full_name(r, operand, n)?
+                if labels.contains(name) {
+                    fail Stray { path: r.path, line: n, why: "there are two labels called $operand" }
+                }
+                for i in 0..operand.len() {
+                    if operand.byte(i) == 46 && operand[..i] != r.name {
+                        fail Stray { path: r.path, line: n, why: "$operand belongs in ${operand[..i]}" }
+                    }
+                }
+                labels.insert(name.clone(), 0)
+                words.push(name)
+            }
+        }
+        if f > 0 && first != "label" {
+            fail Stray { path: r.path, line: first_line, why: "a library starts with a label" }
+        }
+        if recipes.len() > 1 && last != "ret" && last != "fail" && last != "jump" {
+            fail Stray { path: r.path, line: at, why: "this would fall into the library after it; end with ret" }
+        }
+    }
+    if !words.is_empty() && top > 2147483647 - words.len().to_i64() {
+        fail Stray { path: recipes[0].path.clone(), line: top_line, why: "no label numbers left for words" }
+    }
+    for i in 0..words.len() { labels.insert(words[i].clone(), top + 1 + i.to_i64()) }
+
+    let out = ""
+    for f in 0..recipes.len() {
+        let r = recipes[f].clone()
+        let n: u64 = 0
+        for row in r.text.lines() {
+            n = n + 1
+            let s = row.trim()
+            let (op, operand) = split_row(s)
+            if op.starts_with("#") || op == "adopt" { continue }
+            if (takes_label(op) || op == "num") && !operand.is_empty()
+                && (letter(operand.byte(0)) || operand.byte(0) == 46) {
+                let to = labels.lookup(full_name(r, operand, n)?) ?? -1
+                if to < 0 { fail Stray { path: r.path, line: n, why: "there's no label called $operand" } }
+                encode_line(mut out, "$op $to", n, probe, r.path)?
+            } else if !s.is_empty() {
+                try { encode_line(mut out, s, n, probe, r.path)? } catch {
+                    std.Malformed { at } => {
+                        if f > 0 { fail Stray { path: r.path, line: at, why: "that isn't an instruction" } }
+                        fail std.Malformed { at }
+                    },
+                    _ => ?,
+                }
+            }
+            out.push("\n")
+        }
+    }
+    if out.is_empty() { out.push("\n") }
+    out
+}
+
+fn disassemble(p: Program, named: bool, probe: bool) -> str {
+    let out = ""
+    for ins in p.code {
+        out.push(if named { listing_name(ins.op, probe) } else { workload_name(ins.op) })
+        if ins.op == 1 {
+            out.push(" ")
+            out.push(std.json.encode(ins.text))
+        } else if ins.op < 10 {
+            out.push(" ")
+            out.push_i64(ins.arg)
+        }
+        out.push("\n")
+    }
+    out
+}

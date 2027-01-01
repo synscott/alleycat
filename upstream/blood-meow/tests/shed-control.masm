@@ -1,0 +1,34 @@
+# An ordinary child can hold the token but cannot drive or bind the worker.
+num 10
+num 57
+sys2
+store 0
+num 11
+load 0
+fiber
+resume
+say
+say
+num 12
+load 0
+fiber
+resume
+say
+say
+# Neither failed attempt consumed the worker or changed its PID.
+load 0
+resume
+say
+ret
+label 10
+say
+ret
+label 11
+resume
+ret
+label 12
+store 0
+num 8
+load 0
+sys7
+ret

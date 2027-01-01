@@ -1,0 +1,298 @@
+# Hairball HB001: yield in the root fiber does not suspend.
+# Input globals 10=op, 11=label PC, 12=source line. Work in instruction PCs.
+# 20=predecessors, 21=return requirements still unmet, 22=visited, 23=queue.
+# Local 0=N, 1=PC, 2=opcode, 3=queue cursor; N is a dead end.
+global 10
+size
+store 0
+vector
+save 20
+vector
+save 21
+vector
+save 22
+vector
+save 23
+
+# Build reverse edges. A call needs BOTH a returning callee and returning
+# continuation to return itself. An unless needs either. Seed only ret.
+num 0
+store 1
+label 1
+global 20
+vector
+append
+global 21
+num 1
+append
+global 22
+num 0
+append
+load 1
+load 0
+eq
+unless 2
+num 0
+store 1
+jump 3
+label 2
+load 1
+num 1
+add
+store 1
+jump 1
+
+label 3
+load 1
+load 0
+eq
+unless 4
+jump 10
+label 4
+global 10
+load 1
+get
+store 2
+load 2
+num 10
+eq
+unless 5
+load 1
+call 30
+jump 9
+label 5
+load 2
+num 30
+eq
+unless 6
+jump 9
+label 6
+load 2
+num 9
+eq
+unless 7
+global 21
+load 1
+num 2
+put
+label 7
+load 2
+num 7
+eq
+load 2
+num 8
+eq
+add
+load 2
+num 9
+eq
+add
+unless 8
+global 20
+global 11
+load 1
+get
+get
+load 1
+append
+load 2
+num 7
+eq
+unless 8
+jump 9
+label 8
+global 20
+load 1
+num 1
+add
+get
+load 1
+append
+label 9
+load 1
+num 1
+add
+store 1
+jump 3
+
+# Propagate may-return backwards. Each PC joins the queue at most once.
+label 10
+num 0
+store 3
+label 11
+load 3
+global 23
+size
+eq
+unless 12
+jump 15
+label 12
+global 20
+global 23
+load 3
+get
+get
+store 4
+num 0
+store 5
+label 13
+load 5
+load 4
+size
+eq
+unless 14
+load 3
+num 1
+add
+store 3
+jump 11
+label 14
+load 4
+load 5
+get
+call 30
+load 5
+num 1
+add
+store 5
+jump 13
+
+# Reachability from PC zero. Fiber creation falls through without following
+# its child. A call continues only if the target might return.
+label 15
+vector
+save 23
+num 0
+call 32
+num 0
+store 3
+label 16
+load 3
+global 23
+size
+eq
+unless 17
+ret
+label 17
+global 23
+load 3
+get
+store 1
+load 1
+load 0
+eq
+unless 18
+jump 25
+label 18
+global 10
+load 1
+get
+store 2
+load 2
+num 29
+eq
+unless 19
+text "line "
+show
+global 12
+load 1
+get
+show
+text ": HB001: yield on the root fiber does not suspend"
+say
+label 19
+load 2
+num 10
+eq
+load 2
+num 30
+eq
+add
+unless 20
+jump 25
+label 20
+load 2
+num 7
+eq
+load 2
+num 8
+eq
+add
+load 2
+num 9
+eq
+add
+unless 24
+global 11
+load 1
+get
+dup
+store 4
+call 32
+load 2
+num 7
+eq
+unless 21
+jump 25
+label 21
+load 2
+num 9
+eq
+unless 24
+global 21
+load 4
+get
+unless 24
+jump 25
+label 24
+load 1
+num 1
+add
+call 32
+label 25
+load 3
+num 1
+add
+store 3
+jump 16
+
+# Mark one return requirement satisfied. Zero means may-return.
+label 30
+store 0
+global 21
+load 0
+get
+unless 31
+global 21
+load 0
+global 21
+load 0
+get
+num 1
+sub
+put
+global 21
+load 0
+get
+unless 34
+label 31
+ret
+
+# Enqueue a reachable PC once.
+label 32
+store 0
+global 22
+load 0
+get
+unless 33
+ret
+label 33
+global 22
+load 0
+num 1
+put
+label 34
+global 23
+load 0
+append
+ret

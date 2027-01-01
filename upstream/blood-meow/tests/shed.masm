@@ -1,0 +1,107 @@
+# Root and ordinary sibling share a sentinel in the first vector.
+vector
+dup
+num 73
+append
+save 0
+num 10
+global 0
+fiber
+store 0
+load 0
+resume
+say
+# Use up all 15 remaining shared objects.
+call 50
+# Fill two independent arenas, then overflow the first while the second
+# still has live locals. Both use the same map index and key.
+num 20
+num 41
+sys2
+store 1
+num 20
+num 42
+sys2
+store 2
+load 1
+resume
+say
+load 2
+resume
+say
+load 1
+resume
+say
+say
+load 2
+resume
+say
+# A new worker after DONE and FAULT gets a fresh full allowance.
+num 20
+num 43
+sys2
+dup
+resume
+say
+resume
+say
+# Ordinary sibling still sees the original vector and a full shared pool.
+load 0
+resume
+say
+say
+global 0
+num 0
+get
+say
+# After another fault the first Fond still resolves to worker slot 2.
+num 1
+sys1
+dup
+say
+sys0
+say
+say
+say
+ret
+label 10
+yield
+num 0
+get
+say
+vector
+ret
+label 20
+store 0
+map
+dup
+store 1
+num 5
+load 0
+put
+call 50
+yield
+load 1
+num 5
+get
+dup
+say
+num 41
+eq
+unless 21
+vector
+label 21
+ret
+label 50
+num 15
+label 51
+vector
+drop
+num 1
+sub
+dup
+unless 52
+jump 51
+label 52
+drop
+ret

@@ -1,0 +1,65 @@
+# 40 crashes in one boot, in 16 records. Keep fault 1, retire each later one.
+num 1
+num 10
+num 0
+sys2
+resume
+drop
+store 0
+num 39
+store 1
+num 2
+store 2
+
+label 30
+num 10
+num 0
+sys2
+resume
+drop
+store 3
+load 2
+sys3
+load 2
+num 1
+add
+store 2
+load 1
+num 1
+sub
+store 1
+load 1
+unless 40
+jump 30
+
+label 40
+# Fault 1 still tells its own story, by handle and by number.
+load 0
+say
+# A retired number is gone, though its storage has been used again.
+num 2
+sys1
+say
+num 1
+sys1
+say
+# The last number given out is 40, with no number used twice.
+load 2
+num 1
+sub
+say
+# One more crash reuses the storage of the message still held in slot 3.
+num 10
+num 0
+sys2
+resume
+drop
+drop
+load 3
+say
+ret
+
+label 10
+drop
+drop
+ret

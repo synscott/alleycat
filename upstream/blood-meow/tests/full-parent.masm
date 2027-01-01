@@ -1,0 +1,49 @@
+# The parent holds 31 values when it resumes a child that faults (#22
+# review). It has no room for the diagnostic and -1, so it faults at its own
+# resume, line 37. The parent is the root, so the machine stops.
+num 1
+num 5
+fiber
+store 0
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+num 7
+load 0
+resume
+say
+say
+say
+text "still here"
+say
+ret
+label 1
+drop
+drop

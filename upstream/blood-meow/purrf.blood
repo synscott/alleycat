@@ -1,0 +1,107 @@
+// Forward edges only: all incoming depths are known by the time we visit a PC.
+fn verify_probe(p:Program) -> bool {
+    let n = p.code.len()
+    if n == 0 || n > 128 { return false }
+    let depth = Vec.filled<i64>(n + 1, -1)
+    depth[0] = 0
+    for i in 0..n {
+        let d = depth[i]
+        if d < 0 { return false }
+        let op = p.code[i].op
+        if op == 10 {
+            if d != 0 { return false }
+            continue
+        }
+        if op == 0 || op == 40 || op == 41 || op == 46 {
+            if op == 0 && p.code[i].arg < 0 { return false }
+            d = d + 1
+        } else if op == 16 || op == 17 {
+            if d < 2 { return false }
+            d = d - 1
+        } else if op == 8 || op == 14 || op == 43 || op == 45 {
+            d = d - 1
+        } else if op != 6 && op != 42 && op != 44 { return false }
+        if d < 0 || d > 8 { return false }
+        if op == 8 {
+            let j = p.labels.get(p.code[i].arg) ?? n
+            if j <= i || j >= n || (depth[j] != -1 && depth[j] != d) { return false }
+            depth[j] = d
+        }
+        if depth[i+1] != -1 && depth[i+1] != d { return false }
+        depth[i+1] = d
+    }
+    depth[n] == -1
+}
+
+struct Trace {
+    probe:Program, enabled:bool, start:std.time.Timer, invalid:bool,
+    boot:std.bytes.Bytes, lines:str, emitted:u64, lost:u64,
+    counts:Vec<u64>, buckets:Vec<u64>, marks:Map<i64,u64>
+}
+
+fn new_trace(probe:Program, enabled:bool) -> Trace needs { std.sys.Clock } {
+    Trace { probe:probe.clone(), enabled, start:std.time.Timer.start(), invalid:false,
+        boot:std.bytes.Bytes.new(), lines:"", emitted:0, lost:0, counts:Vec.filled<u64>(6,0),
+        buckets:Vec.filled<u64>(5,0), marks:Map.new<i64,u64>() }
+}
+fn vm_print(mut trace:Trace, value:str) { trace.boot.push_str(value) }
+fn vm_emit(mut trace:Trace, value:u8) { trace.boot.push_byte(value) }
+
+fn stats(t:Trace) -> str {
+    let c = t.counts
+    let b = t.buckets
+    "{\"counts\":[${c[0]},${c[1]},${c[2]},${c[3]},${c[4]},${c[5]}],\"waiting\":${t.marks.len()},\"lost\":${t.lost},\"buckets\":[${b[0]},${b[1]},${b[2]},${b[3]},${b[4]}]}\n"
+}
+
+fn vm_event(mut t:Trace,event:str,pid:i64) needs { std.sys.Clock } {
+    if !t.enabled || t.invalid { return }
+    let now = t.start.elapsed_ns()
+    let kind:u64 = match event {
+        "enqueue" => 0, "resume" => 1, "cancel" => 2,
+        "yield" => 3, "fault" => 4, "done" => 5, _ => 6
+    }
+    if kind >= 6 { t.invalid = true; return }
+    let stack:Vec<u64> = []
+    let pc:u64 = 0
+    loop {
+        let op = t.probe.code[pc].op
+        let arg = t.probe.code[pc].arg
+        pc = pc + 1
+        if op == 10 { return }
+        if op == 0 { stack.push(arg.to_u64()) }
+        if op == 8 && (stack.pop() ?? 0) == 0 { pc = t.probe.labels.get(arg) ?? pc }
+        if op == 14 { let discarded = stack.pop() ?? 0 }
+        if op == 16 || op == 17 {
+            let b = stack.pop() ?? 0
+            let a = stack.pop() ?? 0
+            if op == 16 {
+                if a < b { t.invalid = true; return }
+                stack.push(a-b)
+            } else { stack.push(if a == b { 1 } else { 0 }) }
+        }
+        if op == 40 { stack.push(kind) }
+        if op == 41 { stack.push(now) }
+        if op == 42 { t.counts[kind] = t.counts[kind] + 1 }
+        if op == 43 {
+            let wait = stack.pop() ?? 0
+            let k:u64 = if wait < 1000 { 0 } else if wait < 10000 { 1 } else if wait < 100000 { 2 } else if wait < 1000000 { 3 } else { 4 }
+            t.buckets[k] = t.buckets[k] + 1
+        }
+        if op == 44 {
+            if t.emitted < 4096 {
+                let source = if kind == 0 { ",\"enqueue_source\":\"recipe\"" } else { "" }
+                t.lines.push("{\"event\":\"$event\",\"pid\":$pid,\"t_ns\":$now$source}\n")
+                t.emitted = t.emitted + 1
+            } else { t.lost = t.lost + 1 }
+        }
+        if op == 45 {
+            if t.marks.contains(pid) || t.marks.len() >= 4096 { t.invalid = true; return }
+            t.marks.insert(pid,stack.pop() ?? 0)
+        }
+        if op == 46 {
+            if !t.marks.contains(pid) { t.invalid = true; return }
+            stack.push(t.marks.get(pid) ?? 0)
+            let removed = t.marks.remove(pid)
+        }
+    }
+}

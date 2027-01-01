@@ -1,0 +1,88 @@
+the kitchen is warm. type help
+curiosity> help
+uptime       how long i've been awake
+cats         who is here
+start mochi  wake a cat, also after a crash
+pet mochi    leave her a nice note
+crash mochi  leave her a curious one
+report       the last eight crashes
+ls           the programs in this boot
+run hello    run one until it is done
+spawn hello  run one in the background
+ps           who is running
+kill 1       stop a job
+quit         lights out
+curiosity> report
+no crashes yet
+curiosity> cats
+miso is asleep
+tofu is asleep
+mochi is asleep
+curiosity> start mochi
+mochi wakes up. lives so far: 1
+curiosity> start tofu
+tofu wakes up. lives so far: 2
+curiosity> start miso
+miso wakes up. lives so far: 3
+curiosity> start miso
+already awake
+curiosity> pet mochi
+mochi: prrr
+curiosity> pet tofu
+tofu: prrr
+curiosity> cats
+miso is awake, naps N
+tofu is awake, naps N
+mochi is awake, naps N
+curiosity> crash tofu    mochi
+mochi crashed! line 1269 (drop): pop from empty list
+everyone else is fine. crash report 1
+curiosity> crash tofu
+tofu crashed! line 1267 (call): call stack full
+everyone else is fine. crash report 2
+curiosity>  crash  miso
+miso crashed! line 1259 (num): stack full
+everyone else is fine. crash report 3
+curiosity> pet miso
+fast asleep. start it first
+curiosity> report
+1 mochi: line 1269 (drop): pop from empty list
+2 tofu: line 1267 (call): call stack full
+3 miso: line 1259 (num): stack full
+curiosity> cats
+miso is asleep
+tofu is asleep
+mochi is asleep
+curiosity> start moxx  chi
+mochi wakes up. lives so far: 4
+curiosity> uptime
+up N seconds
+curiosity> crash tofu
+fast asleep. start it first
+curiosity> crash
+which cat? try cats
+curiosity> start zzzzzzzz
+which cat? try cats
+curiosity> start?tofu
+i don't know that one. try help
+curiosity> hello
+i don't know that one. try help
+curiosity> crash mochi  
+which cat? try cats
+curiosity> cats
+miso is asleep
+tofu is asleep
+mochi is awake, naps N
+curiosity> pet mochi
+mochi: prrr
+curiosity> pet
+which cat? try cats
+curiosity> 1uptime
+i don't know that one. try help
+curiosity> kill 1
+no such job. try ps
+curiosity> ps
+mochi is napping
+curiosity> 
+curiosity> quit
+goodnight!

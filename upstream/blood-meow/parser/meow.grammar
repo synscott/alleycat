@@ -1,0 +1,72 @@
+# The .meow format, one rule per line. parser/grammar.awk compiles this into the
+# table that both readers walk: parse() in parser.blood and decode() in loader.c.
+#
+#   'x'  one ASCII character      13  one byte, by number
+#   a b  a then b                 a | b  either       ( )  grouping
+#   a?   none or one              a*  any number      a+   one or more
+#   :c   after a character: tell the reader c when this byte goes by
+#
+# Readers hear three things. 0 and 1 are the bits of a word, L is a line's end.
+# The compiler refuses a grammar where one byte could mean two of them.
+# Which calls exist, and how big a number may be, depend on the machine. They
+# are not here.
+
+# A capital is a 1.
+m = 'm':0
+e = 'e':0
+o = 'o':0
+w = 'w':0
+M = 'M':1
+E = 'E':1
+O = 'O':1
+W = 'W':1
+
+n0 = m e o w
+n1 = m e o W
+n2 = m e O w
+n3 = m e O W
+n4 = m E o w
+n5 = m E o W
+n6 = m E O w
+n7 = m E O W
+n8 = M e o w
+n9 = M e o W
+nA = M e O w
+nB = M e O W
+nC = M E o w
+nD = M E o W
+nE = M E O w
+nF = M E O W
+
+low  = n0 | n1 | n2 | n3 | n4 | n5 | n6 | n7
+some = n1 | n2 | n3 | n4 | n5 | n6 | n7 | n8 | n9 | nA | nB | nC | nD | nE | nF
+any  = n0 | some
+
+gap = (32 | 9)+
+_   = gap
+
+# text carries UTF-8, two words a byte.
+cont  = _ (n8 | n9 | nA | nB) _ any
+ascii = _ low _ any
+two   = _ nC _ (n2 | n3 | n4 | n5 | n6 | n7 | n8 | n9 | nA | nB | nC | nD | nE | nF) cont | _ nD _ any cont
+three = _ nE _ n0 _ (nA | nB) _ any cont
+three = _ nE _ (n1 | n2 | n3 | n4 | n5 | n6 | n7 | n8 | n9 | nA | nB | nC | nE | nF) cont cont
+three = _ nE _ nD _ (n8 | n9) _ any cont
+four  = _ nF _ n0 _ (n9 | nA | nB) _ any cont cont
+four  = _ nF _ (n1 | n2 | n3) cont cont cont
+four  = _ nF _ n4 _ n8 _ any cont cont
+
+number = (_ any)+
+text   = (ascii | two | three | four)*
+
+instr = n1 text
+instr = (n0 | n2 | n3 | n4 | n5 | n6 | n7 | n8 | n9) number
+instr = nA | nB | nC | nD | nE
+instr = nF _ (n0 | n1 | n2 | n3 | n4 | n5 | n6 | n7 | n8 | n9 | nA | nB | nC | nD | nE)
+instr = nF _ nF
+instr = nF _ nF _ any
+instr = nF _ nF _ some _ any
+
+# CR, LF and CR LF each end one line. The LF after a CR is silent.
+row  = gap | gap? instr gap?
+file = row? (10:L row? | (13:L)+ (10 row? | row))* (13:L)*

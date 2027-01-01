@@ -1,0 +1,168 @@
+# Preemption at instruction boundaries (sys37). With a slice of 20, Mochi
+# sums 1..100 with no yield. Each cut-off returns 3 and the next resume
+# re-runs the instruction she had not started. Tofu runs between the first
+# two slices. The root prints Mochi's final status and how many cut-offs it
+# saw. Then a turn begun with sys21 is cut off (the 3 printed right after
+# it), finished with plain resume,
+# and still answers 9 with sys20 under status 2; 11 goes back and she prints
+# it. With a slice of 1 the cut lands exactly before her sys20 (Ari's case):
+# plain resume collects her answer, the 5 that sys21 sent, under status 2
+# without sending anything again, and
+# sys21 with 22 is legal again: she prints it and, still on a slice of 1,
+# is cut off before her ret. Last, a worker that loops forever with a
+# slice of 1 still runs out of her 4,096 instructions (Syne's case): -1.
+# Globals: 0 Mochi, 1 Tofu, 2 cut-offs, 3 the talker, 4 the answer at the
+# cut, 5 the spinner.
+num 20
+sys37
+num 1
+num 100
+sys2
+save 0
+num 4
+num 0
+sys2
+save 1
+num 0
+save 2
+global 0
+resume
+say
+global 1
+resume
+say
+label 10
+global 0
+resume
+dup
+num 3
+eq
+unless 11
+drop
+global 2
+num 1
+add
+save 2
+jump 10
+label 11
+say
+global 2
+say
+num 5
+num 0
+sys2
+save 3
+global 3
+num 9
+sys21
+dup
+say
+label 12
+dup
+num 3
+eq
+unless 13
+drop
+global 3
+resume
+jump 12
+label 13
+say
+say
+global 3
+num 11
+sys21
+say
+num 1
+sys37
+num 8
+num 21
+sys2
+save 4
+global 4
+num 5
+sys21
+say
+global 4
+resume
+say
+say
+global 4
+num 22
+sys21
+say
+num 9
+num 0
+sys2
+save 5
+label 14
+global 5
+resume
+dup
+num 3
+eq
+unless 15
+drop
+jump 14
+label 15
+say
+drop
+ret
+
+# Mochi: the sum of 1..n, without yielding.
+label 1
+store 0
+num 0
+store 1
+label 2
+load 0
+unless 3
+load 1
+load 0
+add
+store 1
+load 0
+num 1
+sub
+store 0
+jump 2
+label 3
+load 1
+say
+ret
+
+# Tofu
+label 4
+drop
+num 7
+say
+ret
+
+# Counts down 30 with the sent 9 on top, then answers it.
+label 5
+num 30
+store 0
+label 6
+load 0
+unless 7
+load 0
+num 1
+sub
+store 0
+jump 6
+label 7
+sys20
+say
+ret
+
+# The label is her whole first slice, so the cut comes just before the sys20
+# that answers with the value sys21 sent.
+label 8
+sys20
+say
+ret
+
+# Never yields.
+label 9
+label 16
+jump 16

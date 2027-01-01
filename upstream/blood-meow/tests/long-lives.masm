@@ -1,0 +1,233 @@
+# One boot: 20 rounds, each 500 batches of ten clean workers and one spinner.
+# Leave workers unbound. Only the sleeper (PID 2) needs the trace.
+sys8
+num 7
+num 2
+num 20
+num 20
+fiber
+sys7
+store 0
+
+label 40
+num 2
+sys5
+load 0
+resume
+unless 50
+num 2
+sys12
+
+# Ten workers per loop to stay under the shared million instructions.
+# Each must yield then finish. A fault also leaves a diagnostic, not a handle.
+num 500
+label 1
+num 10
+num 16
+sys2
+dup
+resume
+unless 3
+resume
+unless 30
+jump 3
+label 30
+num 10
+num 16
+sys2
+dup
+resume
+unless 3
+resume
+unless 31
+jump 3
+label 31
+num 10
+num 16
+sys2
+dup
+resume
+unless 3
+resume
+unless 32
+jump 3
+label 32
+num 10
+num 16
+sys2
+dup
+resume
+unless 3
+resume
+unless 33
+jump 3
+label 33
+num 10
+num 16
+sys2
+dup
+resume
+unless 3
+resume
+unless 34
+jump 3
+label 34
+num 10
+num 16
+sys2
+dup
+resume
+unless 3
+resume
+unless 35
+jump 3
+label 35
+num 10
+num 16
+sys2
+dup
+resume
+unless 3
+resume
+unless 36
+jump 3
+label 36
+num 10
+num 16
+sys2
+dup
+resume
+unless 3
+resume
+unless 37
+jump 3
+label 37
+num 10
+num 16
+sys2
+dup
+resume
+unless 3
+resume
+unless 38
+jump 3
+label 38
+num 10
+num 16
+sys2
+dup
+resume
+unless 3
+resume
+unless 39
+jump 3
+label 39
+num 1
+sub
+dup
+unless 2
+jump 1
+
+label 3
+text "bad life"
+say
+ret
+
+label 2
+drop
+# Spin until our isolated budget runs out. Report generation, slot and ID;
+# keep the first fault and give back every later record.
+num 70
+num 0
+sys2
+resume
+say
+dup
+say
+sys0
+say
+say
+dup
+say
+dup
+num 1
+sub
+unless 41
+sys3
+jump 42
+label 41
+drop
+label 42
+global 0
+sys10
+num 2
+sys13
+jump 40
+
+label 50
+# After the final wake, admit one more clean worker and show yield then done.
+num 10
+num 16
+sys2
+dup
+resume
+say
+resume
+say
+# Confirm fault 1 by number and identity after reuse,
+# fault 2 is gone, and the root still has its original 7.
+num 1
+sys1
+dup
+say
+sys0
+say
+say
+say
+num 2
+sys1
+say
+say
+ret
+
+# PID 2 chooses its own next deadline and prints its wrapped starting tick.
+label 20
+sys9
+dup
+say
+num 120000000
+add
+save 0
+yield
+num 1
+sub
+dup
+unless 21
+jump 20
+label 21
+drop
+ret
+
+label 70
+jump 70
+
+label 10
+# Every private vector must start empty. Leave each one dirty for reuse.
+vector
+dup
+size
+unless 11
+text "inherited vector"
+fail
+label 11
+num 73
+append
+num 1
+sub
+dup
+unless 12
+jump 10
+label 12
+drop
+yield
+ret

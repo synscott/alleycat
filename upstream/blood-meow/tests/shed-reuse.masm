@@ -1,0 +1,68 @@
+# Leave only slot 7 free: the allocator cannot hide a leak in another slot.
+num 6
+label 1
+num 20
+num 0
+fiber
+drop
+num 1
+sub
+dup
+unless 2
+jump 1
+label 2
+drop
+
+# First occupant faults, second returns cleanly, third faults again.
+num 10
+num 1
+sys2
+resume
+say
+dup
+say
+sys0
+say
+say
+say
+num 10
+num 0
+sys2
+resume
+say
+num 10
+num 1
+sys2
+resume
+say
+dup
+say
+sys0
+say
+say
+say
+ret
+
+label 10
+# Check the old vector's length disappeared, then leave it nonempty.
+vector
+dup
+size
+say
+num 73
+append
+num 15
+label 11
+map
+drop
+num 1
+sub
+dup
+unless 12
+jump 11
+label 12
+drop
+unless 20
+drop
+label 20
+ret

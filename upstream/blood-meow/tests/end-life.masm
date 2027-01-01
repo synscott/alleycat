@@ -1,0 +1,80 @@
+# sys36 ends a suspended child by handle. Each worker parks inside a call with
+# her first line still on the stack, so a life that goes on prints two lines.
+# End one twice, resume her, then reuse her slot: the old handle must miss.
+num 1
+num 0
+sys2
+save 1
+global 1
+resume
+say
+global 1
+sys36
+say
+global 1
+sys36
+say
+global 1
+resume
+say
+num 1
+num 0
+sys2
+save 2
+global 2
+resume
+say
+global 1
+sys36
+say
+global 2
+resume
+say
+# More lives than there are slots or crash records.
+num 40
+save 3
+label 10
+num 1
+num 0
+sys2
+dup
+save 2
+resume
+drop
+global 2
+sys36
+drop
+global 3
+num 1
+sub
+save 3
+global 3
+unless 11
+jump 10
+label 11
+# Only the root may do this.
+num 3
+num 0
+sys2
+resume
+say
+say
+text "still here"
+say
+ret
+
+label 1
+drop
+call 2
+text "done"
+say
+ret
+label 2
+text "parked"
+yield
+say
+ret
+
+label 3
+sys36
+ret

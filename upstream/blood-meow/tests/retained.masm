@@ -1,0 +1,50 @@
+# Two unbound children, same line and diagnostic. Slot 2 faults FIRST.
+num 1
+num 5
+fiber
+store 0
+num 1
+num 5
+fiber
+resume
+say
+store 1
+load 0
+resume
+say
+store 2
+# Print generation, slot, fault number for each handle, newest first.
+load 2
+sys0
+say
+say
+say
+load 1
+sys0
+say
+say
+say
+# Re-read both records by number in creation order.
+num 1
+sys1
+dup
+say
+sys0
+say
+say
+say
+num 2
+sys1
+dup
+say
+sys0
+say
+say
+say
+num 3
+sys1
+say
+ret
+label 1
+drop
+drop

@@ -1,0 +1,58 @@
+# Nine Lives: a child's empty stack must not cost its sibling a wakeup.
+sys8
+# PID 2 gets an absolute deadline 100 ms after the printed epoch (10 MHz).
+num 2
+num 20
+sys9
+dup
+say
+num 1000000
+add
+fiber
+sys7
+store 0
+num 2
+sys5
+load 0
+resume
+say
+num 2
+sys12
+
+# Leave 7 on the supervisor's own stack, below the returned message and status.
+num 7
+num 1
+num 10
+num 5
+fiber
+sys7
+num 1
+sys5
+resume
+say
+say
+say
+
+# Honor the original request, not a fresh 100 ms from the fault.
+global 0
+sys10
+num 2
+sys13
+num 2
+sys5
+load 0
+resume
+say
+ret
+
+label 20
+save 0
+yield
+text "awake 2"
+say
+ret
+
+label 10
+drop
+drop
+ret

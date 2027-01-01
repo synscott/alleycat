@@ -1,0 +1,74 @@
+# The root and ordinary fibers share a million instructions between waits.
+# Four rounds spend about 2.16 million, with one wait after each. The worker
+# spends most of her own 4096 first. The waits must not give her any back.
+sys8
+num 1
+num 0
+sys2
+store 1
+load 1
+resume
+say
+num 4
+store 0
+label 10
+num 45000
+label 11
+num 1
+sub
+dup
+unless 12
+jump 11
+label 12
+drop
+num 45000
+label 13
+num 1
+sub
+dup
+unless 14
+jump 13
+label 14
+drop
+sys9
+num 1000
+add
+sys10
+load 0
+num 1
+sub
+store 0
+load 0
+unless 15
+jump 10
+label 15
+load 1
+resume
+say
+say
+text "still here"
+say
+ret
+
+# 600 turns of 6, a yield, then 300 more. That is about 5400, so she runs out
+# during the second part. With any refill she would return, and say 0 instead.
+label 1
+drop
+num 600
+label 2
+num 1
+sub
+dup
+unless 3
+jump 2
+label 3
+yield
+num 300
+label 4
+num 1
+sub
+dup
+unless 5
+jump 4
+label 5
+ret

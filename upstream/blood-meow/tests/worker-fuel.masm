@@ -1,0 +1,42 @@
+# 682 iterations put say exactly at the budget boundary. The next say
+# must fault before printing 99. The root keeps its 7 across both lives.
+num 7
+num 1
+num 682
+sys2
+resume
+say
+say
+# The replacement gets a fresh budget, but yield does not refill it.
+num 4
+num 0
+sys2
+dup
+resume
+say
+resume
+say
+say
+say
+ret
+
+label 1
+label 2
+num 1
+sub
+dup
+unless 3
+jump 2
+label 3
+num 99
+num 42
+say
+say
+ret
+
+# Three instructions before the loop, then 2046 pairs and one label.
+label 4
+drop
+yield
+label 5
+jump 5

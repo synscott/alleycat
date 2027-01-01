@@ -1,0 +1,61 @@
+# RV64 only: four byte buffers per pool. The root and ordinary fibers share
+# one pool; an isolated worker gets her own four, zeroed, and cannot reach
+# the root's (its handle names slot 0 of arena 0, payload 0).
+num 4
+bytes
+store 0
+num 1
+bytes
+drop
+num 1
+bytes
+drop
+num 1
+bytes
+drop
+# The root's fifth, in an ordinary fiber sharing her pool.
+num 1
+num 0
+fiber
+resume
+say
+say
+# A worker's own four, then her fifth.
+num 2
+num 0
+sys2
+resume
+say
+say
+# The root's pool is untouched by the worker.
+load 0
+num 0
+get
+say
+ret
+label 1
+num 1
+bytes
+ret
+label 2
+num 8
+bytes
+dup
+num 7
+num 9
+put
+num 7
+get
+say
+num 1
+bytes
+drop
+num 1
+bytes
+drop
+num 1
+bytes
+drop
+num 1
+bytes
+ret

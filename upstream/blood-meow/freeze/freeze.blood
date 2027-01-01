@@ -1,0 +1,19 @@
+// Build-time only. Source text is never pasted into generated Blood,
+// even for quotes, dollar signs, line breaks and non-ASCII characters.
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } {
+        let src = std.sys.Stdio.read_all_bytes(std.u64.MAX)?.to_str()?
+        let p = parse(src)?
+        let out = "fn image(mut p: Program) fails { std.Malformed } {\n"
+        for ins in p.code {
+            out.push("    frozen(mut p, ${ins.op}, ${ins.arg}, ${ins.line}, [")
+            for i in 0..ins.text.len() {
+                if i > 0 { out.push(",") }
+                out.push("${ins.text.byte(i)}")
+            }
+            out.push("])?\n")
+        }
+        out.push("}\n")
+        std.sys.Stdio.write_out(out)?
+    }
+}

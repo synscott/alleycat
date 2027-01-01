@@ -1,0 +1,26 @@
+# sys4 waits for a key or a deadline, whichever comes first.
+# Prints: the key waiting now, or -1; the key within 5 s, or -1;
+# then 1 if that wait reached its deadline, 0 if a key ended it early.
+sys8
+sys9
+sys4
+say
+sys9
+num 50000000
+add
+dup
+store 0
+sys4
+say
+load 0
+num 1
+sub
+sys9
+sys11
+say
+# Idle once more, so the trace shows the key closed the first idle interval.
+sys9
+num 100000
+add
+sys10
+ret

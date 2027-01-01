@@ -1,0 +1,80 @@
+// Offline LLVM IR. Each reachable MEOW PC has its own block. The verified
+// depth is static; stack slots carry values across edges, including joins.
+// 1 = observed / predicate true, 0 = predicate false, -1 = stop tracing.
+fn llvm_emit(p: Program) -> str fails { std.Malformed } {
+    let observer = verify_probe(p)
+    if !observer {
+        // The only value-returning probe is the same verified predicate as bpfel.
+        let checked = bpf_emit(p)?
+    }
+    let ir = "declare void @purrf_count(ptr, i64)\ndeclare void @purrf_bucket(ptr, i64)\n"
+    ir.push("declare void @purrf_emit(ptr, i64, i64, i64)\n")
+    ir.push("declare i32 @purrf_mark(ptr, i64, i64)\ndeclare i32 @purrf_take(ptr, i64, ptr)\n")
+    ir.push("define i32 @purrf_probe(ptr %ctx, i64 %kind, i64 %pid, i64 %now) {\nentry:\n")
+    for i in 0..8 { ir.push("  %s$i = alloca i64, align 8\n") }
+    ir.push("  %valid = icmp ult i64 %kind, 6\n  br i1 %valid, label %pc0, label %fault\nfault:\n  ret i32 -1\n")
+    // Forward edges only. The verifier rules out underflow and conflicting depths.
+    let depth = Vec.filled<u64>(p.code.len() + 1, 0)
+    for i in 0..p.code.len() {
+        let op = p.code[i].op
+        let arg = p.code[i].arg
+        let d = depth[i]
+        let next = i + 1
+        ir.push("pc$i:\n")
+        if op == 10 {
+            if observer { ir.push("  ret i32 1\n") }
+            else {
+                ir.push("  %answer = load i64, ptr %s0\n  %result = trunc i64 %answer to i32\n  ret i32 %result\n")
+            }
+            continue
+        }
+        if op == 0 || op == 40 || op == 41 {
+            let value = if op == 40 { "%kind" } else if op == 41 { "%now" } else { "$arg" }
+            ir.push("  store i64 $value, ptr %s$d\n")
+            d = d + 1
+        } else if op == 16 || op == 17 {
+            d = d - 1
+            let lhs = d - 1
+            ir.push("  %a$i = load i64, ptr %s$lhs\n  %b$i = load i64, ptr %s$d\n")
+            if op == 16 {
+                ir.push("  %ok$i = icmp uge i64 %a$i, %b$i\n")
+                ir.push("  br i1 %ok$i, label %sub$i, label %fault\nsub$i:\n")
+                ir.push("  %v$i = sub i64 %a$i, %b$i\n")
+            } else {
+                ir.push("  %eq$i = icmp eq i64 %a$i, %b$i\n  %v$i = zext i1 %eq$i to i64\n")
+            }
+            ir.push("  store i64 %v$i, ptr %s$lhs\n")
+        } else if op == 8 {
+            d = d - 1
+            let target = p.labels.get(arg) ?? p.code.len()
+            depth[target] = d
+            depth[next] = d
+            ir.push("  %cond$i = load i64, ptr %s$d\n  %zero$i = icmp eq i64 %cond$i, 0\n")
+            ir.push("  br i1 %zero$i, label %pc$target, label %pc$next\n")
+            continue
+        } else if op == 14 { d = d - 1 }
+        else if op == 42 { ir.push("  call void @purrf_count(ptr %ctx, i64 %kind)\n") }
+        else if op == 43 {
+            d = d - 1
+            ir.push("  %wait$i = load i64, ptr %s$d\n  call void @purrf_bucket(ptr %ctx, i64 %wait$i)\n")
+        } else if op == 44 {
+            ir.push("  call void @purrf_emit(ptr %ctx, i64 %kind, i64 %pid, i64 %now)\n")
+        } else if op == 45 || op == 46 {
+            if op == 45 {
+                d = d - 1
+                ir.push("  %mark$i = load i64, ptr %s$d\n")
+                ir.push("  %rc$i = call i32 @purrf_mark(ptr %ctx, i64 %pid, i64 %mark$i)\n")
+            } else {
+                ir.push("  %rc$i = call i32 @purrf_take(ptr %ctx, i64 %pid, ptr %s$d)\n")
+                d = d + 1
+            }
+            depth[next] = d
+            ir.push("  %ok$i = icmp eq i32 %rc$i, 0\n  br i1 %ok$i, label %pc$next, label %fault\n")
+            continue
+        } else if op != 6 { fail std.Malformed { at: p.code[i].line.to_u64() } }
+        depth[next] = d
+        ir.push("  br label %pc$next\n")
+    }
+    ir.push("}\n")
+    ir
+}

@@ -1,0 +1,34 @@
+// Run trusted MEOW policy, never target instructions. The prelude supplies
+// three parallel integer vectors indexed by PC; labels bind in the policy only.
+fn hairball(policy:Program, target:Program) -> u8
+    needs { std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    if target.code.len() > 4096 {
+        std.sys.Stdio.eprintln("hairball: limit is 4096 instructions")
+        return 2
+    }
+    let p = Program { code: [], labels: Map.new<i64,u64>() }
+    for k in 10..13 {
+        p.code.push(Instruction { op:18, arg:0, line:0, text:"" })
+        for row in target.code {
+            let value = if k == 10 { row.op } else if k == 11 {
+                (target.labels.get(row.arg) ?? target.code.len()).to_i64()
+            } else { row.line }
+            p.code.push(Instruction { op:13, arg:0, line:0, text:"" })
+            p.code.push(Instruction { op:0, arg:value, line:0, text:"" })
+            p.code.push(Instruction { op:23, arg:0, line:0, text:"" })
+        }
+        p.code.push(Instruction { op:5, arg:k.to_i64(), line:0, text:"" })
+    }
+    for ins in policy.code {
+        if ins.op == 6 { p.labels.insert(ins.arg, p.code.len()) }
+        p.code.push(ins.clone())
+    }
+    let t = new_trace(policy,false)
+    let fault = execute(p,2000000,mut t)?
+    if !fault.is_empty() {
+        std.sys.Stdio.eprintln("hairball: $fault")
+        return 2
+    }
+    std.sys.Stdio.write_out(t.boot)?
+    if t.boot.is_empty() { 0 } else { 1 }
+}

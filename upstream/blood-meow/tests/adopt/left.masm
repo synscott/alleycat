@@ -1,0 +1,20 @@
+adopt "shared"
+# left.count: n → 2n. The label "loop" is private, as it is in right.
+label left.count
+store 0
+num 0
+store 1
+label loop
+load 0
+unless done
+load 1
+num 2
+add
+store 1
+load 0
+call shared.less
+store 0
+jump loop
+label done
+load 1
+ret

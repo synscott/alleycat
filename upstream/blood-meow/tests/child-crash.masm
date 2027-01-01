@@ -1,0 +1,17 @@
+# A child task crashes and only the child stops (#20, step 1). The child starts
+# with 5 on its stack, so the second drop underflows. The root gets -1 and the
+# diagnostic from resume, still has its 7, and carries on.
+num 7
+num 1
+num 5
+fiber
+resume
+say
+say
+say
+text "still here"
+say
+ret
+label 1
+drop
+drop

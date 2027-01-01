@@ -1,0 +1,51 @@
+name: MEOW in Blood
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: docker
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - name: Build and test with Blood 0.0.29
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -sm)" = "Linux x86_64"
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl clang-19 lld-19 qemu-system-misc libc6-dev python3 python3-hypothesis
+          tools=$(mktemp -d)
+          trap 'rm -rf "$tools"' EXIT
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 \
+            https://github.com/anomalyco/blood/releases/download/v0.0.29/blood-0.0.29-linux-x86_64.tar.gz \
+            -o "$tools/blood.tar.gz"
+          echo "9b79537d6096747979ea1d63d92a14aacd4a041ab8e1b4c6e8e74329ab421083  $tools/blood.tar.gz" | sha256sum -c -
+          # Keep the bundled std-store next to the compiler.
+          tar -xzf "$tools/blood.tar.gz" -C "$tools"
+          ln -s /usr/bin/clang-19 "$tools/clang"
+          ln -s /usr/bin/ld.lld-19 "$tools/ld.lld"
+          export PATH="$tools:$PATH"
+          blood -V
+          clang --version
+          ./test.sh
+          ./build.sh "$tools/meow"
+          node tools/door/test.mjs "$tools/meow"
+          node tools/lives/test.mjs
+          WASM_LD=/usr/bin/wasm-ld-19 sh wasm/check.sh
+          sh rv64/test.sh
+          sh rv64/protection/test.sh
+          python3 rv64/disk/test_disk.py
+          python3 rv64/disk/test_scenic.py
+          python3 rv64/disk/test_memories.py

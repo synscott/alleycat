@@ -1,0 +1,11 @@
+label 1
+drop
+call 2
+text "hello done"
+say
+ret
+label 2
+text "Hello, butterfly!"
+yield
+say
+ret
