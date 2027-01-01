@@ -349,7 +349,7 @@ load 1
 num 10
 eq
 add
-sub
+add
 ret
 label sh_3
 load 0
@@ -366,13 +366,13 @@ add
 num 1
 sub
 load 1
-num 9
+num 7
 eq
 load 1
-num 10
+num 12
 eq
 add
-sub
+add
 ret
 label sh_1
 load 0
@@ -879,7 +879,7 @@ load 1
 num 10
 eq
 add
-sub
+add
 unless ch_3
 num 72
 ret
@@ -898,13 +898,13 @@ add
 num 1
 sub
 load 1
-num 9
+num 7
 eq
 load 1
-num 10
+num 12
 eq
 add
-sub
+add
 unless ch_space
 num 72
 ret
