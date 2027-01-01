@@ -54,7 +54,9 @@ text "Go into the upstream/blood-meow folder."
 say
 text "Run the build script there."
 say
-text "    ./build.sh ../../tools/meow"
+text "    BLOOD_CPU=generic ./build.sh ../../tools/meow"
+say
+text "BLOOD_CPU=generic makes a tool that runs on older computers too."
 say
 text "This makes the meow tool."
 say

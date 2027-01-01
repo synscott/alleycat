@@ -62,7 +62,11 @@ text ""
 say
 text "3. FELICIA'S ROOM"
 say
-text "Heart platforms (H) have holes at x 9 and x 10."
+text "Heart platforms (H) have holes."
+say
+text "The lower platform has holes at x 9 and x 10."
+say
+text "The upper platform has holes at x 7 and x 12."
 say
 text "Cats (c) patrol the room."
 say
